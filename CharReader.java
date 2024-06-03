@@ -10,6 +10,7 @@ public class CharReader extends JFrame {
 
     private JTextField inputField;
     private SimpleDriver sd;
+    private SensorModel sensors;
 
     public CharReader(SimpleDriver sd) {
         this.sd = sd;
@@ -58,14 +59,15 @@ public class CharReader extends JFrame {
                             sd.action.steering = 0;
                         }
                         sd.action.steering += -0.1;
-                    }/*
+                    }
                     case 'r' -> {
-                        sd.action.brake = 0;
-                        sd.action.clutch = 1;
-                        sd.action.gear = -1;
-                        sd.action.accelerate = 1.0;
-                        sd.action.steering = 0;
-                    }*/
+                        if (sd.action.gear > 0) {
+                            sd.action.gear = -1;
+                        } else {
+                            sd.action.gear = 0;
+                        }
+                        
+                    }
                     default -> {
                         sd.action.accelerate = 0;
                         sd.action.brake = 0;

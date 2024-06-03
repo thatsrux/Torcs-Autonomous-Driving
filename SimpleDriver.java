@@ -229,8 +229,9 @@ public class SimpleDriver extends Controller {
                 action.clutch = clutch;
             }
         }
-
-        action.gear = getGear(sensors);
+        if (action.gear >= 0) {
+            action.gear = getGear(sensors);
+        }
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
 
