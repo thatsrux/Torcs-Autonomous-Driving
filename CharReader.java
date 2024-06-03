@@ -7,17 +7,14 @@ import javax.swing.JFrame;
 import javax.swing.JTextField;
 
 public class CharReader extends JFrame {
-    private JTextField inputField;
 
-    /* MODIFICA AGGIUNTA ATTRIBUTO SIMPLEDRIVER */
+    private JTextField inputField;
     private SimpleDriver sd;
 
     public CharReader(SimpleDriver sd) {
-
         this.sd = sd;
 
         // Set up the frame
-        setTitle("Continuous Character Reader");
         setSize(300, 100);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new FlowLayout());
@@ -31,22 +28,52 @@ public class CharReader extends JFrame {
             @Override
             public void keyTyped(KeyEvent e) {
                 char ch = e.getKeyChar();
-                System.out.println("You pressed: " + ch);
-
-                int x = -2;
-                /* MODIFICA SETTAGGIO ACC DI SIMPLEDRIVER */
-                if (ch == 'w'){
-                    x = 1;
-                    sd.setAcc(x);
-                } else if (ch == 's'){
-                    x = 0;
-                    sd.setAcc(x);
-                }
 
                 // Clear the text field
                 inputField.setText("");
 
-                // Exit if 'q' is pressed
+                switch (ch) {
+                    case 'w' -> {
+                        sd.action.accelerate = Math.log(sd.action.accelerate + 2);
+                        sd.action.steering = 0;
+                        sd.action.brake = 0;
+                    }
+                    case 's' -> {
+                        sd.action.brake = Math.log(sd.action.brake + 2);
+                        sd.action.accelerate = 0;
+                        sd.action.steering = 0;
+                    }
+                    case 'a' -> {
+                        sd.action.accelerate -= 0.2;
+                        sd.action.brake = 0;
+                        if (sd.action.steering < 0) {
+                            sd.action.steering = 0;
+                        }
+                        sd.action.steering += 0.1;
+                    }
+                    case 'd' -> {
+                        sd.action.brake = 0;
+                        sd.action.accelerate -= 0.2;
+                        if (sd.action.steering > 0) {
+                            sd.action.steering = 0;
+                        }
+                        sd.action.steering += -0.1;
+                    }/*
+                    case 'r' -> {
+                        sd.action.brake = 0;
+                        sd.action.clutch = 1;
+                        sd.action.gear = -1;
+                        sd.action.accelerate = 1.0;
+                        sd.action.steering = 0;
+                    }*/
+                    default -> {
+                        sd.action.accelerate = 0;
+                        sd.action.brake = 0;
+                        sd.action.steering = 0;
+                    }
+                }
+
+                // Exit if 'p' is pressed
                 if (ch == 'p') {
                     System.exit(0);
                 }
@@ -56,5 +83,5 @@ public class CharReader extends JFrame {
         // Make the frame visible
         setVisible(true);
     }
-}
 
+}

@@ -9,6 +9,7 @@ public class DeadSimpleSoloController extends Controller {
 
 	final double targetSpeed = 15;
 
+        @Override
 	public Action control(SensorModel sensorModel) {
 		Action action = new Action();
 		if (sensorModel.getSpeed() < targetSpeed) {
@@ -23,11 +24,13 @@ public class DeadSimpleSoloController extends Controller {
 		return action;
 	}
 
+        @Override
 	public void reset() {
 		System.out.println("Restarting the race!");
 
 	}
 
+        @Override
 	public void shutdown() {
 		System.out.println("Bye bye!");
 	}

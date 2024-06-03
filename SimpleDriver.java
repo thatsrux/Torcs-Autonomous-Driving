@@ -1,315 +1,352 @@
 package scr;
 
-/* MODIFICA AGGIUNTA IMPORT */
-import javax.swing.*;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import javax.swing.SwingUtilities;
 
-public class SimpleDriver extends Controller{
+public class SimpleDriver extends Controller {
 
-	/* MODIFICA AGGIUNTA COSTRUTTORE PER ISTANZIARE THREAD E AGGIUNTA ATTRIBUTO ACC */
-	public SimpleDriver() {
-		SwingUtilities.invokeLater(() -> new CharReader(this));
-	}	
-	private int acc = 0;
+    public Action action;
+    private File f;
 
-	/* Gear Changing Constants */
-	final int[] gearUp = { 5000, 6000, 6000, 6500, 7000, 0 };
-	final int[] gearDown = { 0, 2500, 3000, 3000, 3500, 3500 };
+    /* Gear Changing Constants */
+    final int[] gearUp = {5000, 6000, 6000, 6500, 7000, 0};
+    final int[] gearDown = {0, 2500, 3000, 3000, 3500, 3500};
 
-	/* Stuck constants */
-	final int stuckTime = 25;
-	final float stuckAngle = (float) 0.523598775; // PI/6
+    /* Stuck constants */
+    final int stuckTime = 25;
+    final double stuckAngle = (double) 0.523598775; // PI/6
 
-	/* Accel and Brake Constants */
-	final float maxSpeedDist = 70;
-	final float maxSpeed = 150;
-	final float sin5 = (float) 0.08716;
-	final float cos5 = (float) 0.99619;
+    /* Accel and Brake Constants */
+    final double maxSpeedDist = 70;
+    final double maxSpeed = 150;
+    final double sin5 = (double) 0.08716;
+    final double cos5 = (double) 0.99619;
 
-	/* Steering constants */
-	final float steerLock = (float) 0.785398;
-	final float steerSensitivityOffset = (float) 80.0;
-	final float wheelSensitivityCoeff = 1;
+    /* Steering constants */
+    final double steerLock = (double) 0.785398;
+    final double steerSensitivityOffset = (double) 80.0;
+    final double wheelSensitivityCoeff = 1;
 
-	/* ABS Filter Constants */
-	final float wheelRadius[] = { (float) 0.3179, (float) 0.3179, (float) 0.3276, (float) 0.3276 };
-	final float absSlip = (float) 2.0;
-	final float absRange = (float) 3.0;
-	final float absMinSpeed = (float) 3.0;
+    /* ABS Filter Constants */
+    final double wheelRadius[] = {(double) 0.3179, (double) 0.3179, (double) 0.3276, (double) 0.3276};
+    final double absSlip = (double) 2.0;
+    final double absRange = (double) 3.0;
+    final double absMinSpeed = (double) 3.0;
 
-	/* Clutching Constants */
-	final float clutchMax = (float) 0.5;
-	final float clutchDelta = (float) 0.05;
-	final float clutchRange = (float) 0.82;
-	final float clutchDeltaTime = (float) 0.02;
-	final float clutchDeltaRaced = 10;
-	final float clutchDec = (float) 0.01;
-	final float clutchMaxModifier = (float) 1.3;
-	final float clutchMaxTime = (float) 1.5;
+    /* Clutching Constants */
+    final double clutchMax = (double) 0.5;
+    final double clutchDelta = (double) 0.05;
+    final double clutchRange = (double) 0.82;
+    final double clutchDeltaTime = (double) 0.02;
+    final double clutchDeltaRaced = 10;
+    final double clutchDec = (double) 0.01;
+    final double clutchMaxModifier = (double) 1.3;
+    final double clutchMaxTime = (double) 1.5;
 
-	private int stuck = 0;
+    private int stuck = 0;
 
-	// current clutch
-	private float clutch = 0;
+    // current clutch
+    private double clutch = 0;
 
-	/* MODIFICA AGGIUNTA METODO SET */
-	public void setAcc(int x){
-		acc = x;
-	}
+    public SimpleDriver() {
+        action = new Action();
+        this.f = new File("ciccio.csv");
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
+            bw.append("Accelerazione; Freno; Marcia; Velocità; DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia");
+        } catch (IOException ex) {
+        }
+        SwingUtilities.invokeLater(() -> new CharReader(this));
+    }
 
-	public void reset() {
-		System.out.println("Restarting the race!");
+    @Override
+    public void reset() {
+        System.out.println("Restarting the race!");
+    }
 
-	}
+    @Override
+    public void shutdown() {
+        System.out.println("Bye bye!");
+    }
 
-	public void shutdown() {
-		System.out.println("Bye bye!");
-	}
+    public int getGear(SensorModel sensors) {
+        int gear = sensors.getGear();
+        double rpm = sensors.getRPM();
 
-	private int getGear(SensorModel sensors) {
-		int gear = sensors.getGear();
-		double rpm = sensors.getRPM();
+        // if gear is 0 (N) or -1 (R) just return 1
+        if (gear < 1) {
+            return 1;
+        }
+        // check if the RPM value of car is greater than the one suggested
+        // to shift up the gear from the current one
+        if (gear < 6 && rpm >= gearUp[gear - 1]) {
+            return gear + 1;
+        } else // check if the RPM value of car is lower than the one suggested
+        // to shift down the gear from the current one
+        if (gear > 1 && rpm <= gearDown[gear - 1]) {
+            return gear - 1;
+        } else // otherwhise keep current gear
+        {
+            return gear;
+        }
+    }
 
-		// if gear is 0 (N) or -1 (R) just return 1
-		if (gear < 1)
-			return 1;
-		// check if the RPM value of car is greater than the one suggested
-		// to shift up the gear from the current one
-		if (gear < 6 && rpm >= gearUp[gear - 1])
-			return gear + 1;
-		else
-		// check if the RPM value of car is lower than the one suggested
-		// to shift down the gear from the current one
-		if (gear > 1 && rpm <= gearDown[gear - 1])
-			return gear - 1;
-		else // otherwhise keep current gear
-			return gear;
-	}
+    public double getSteer(SensorModel sensors) {
+        // steering angle is compute by correcting the actual car angle w.r.t. to track
+        // axis [sensors.getAngle()] and to adjust car position w.r.t to middle of track
+        // [sensors.getTrackPos()*0.5]
+        double targetAngle = (double) (sensors.getAngleToTrackAxis() - sensors.getTrackPosition() * 0.5);
+        // at high speed reduce the steering command to avoid loosing the control
+        if (sensors.getSpeed() > steerSensitivityOffset) {
+            return (double) (targetAngle
+                    / (steerLock * (sensors.getSpeed() - steerSensitivityOffset) * wheelSensitivityCoeff));
+        } else {
+            return (targetAngle) / steerLock;
+        }
+    }
 
-	private float getSteer(SensorModel sensors) {
-		// steering angle is compute by correcting the actual car angle w.r.t. to track
-		// axis [sensors.getAngle()] and to adjust car position w.r.t to middle of track
-		// [sensors.getTrackPos()*0.5]
-		float targetAngle = (float) (sensors.getAngleToTrackAxis() - sensors.getTrackPosition() * 0.5);
-		// at high speed reduce the steering command to avoid loosing the control
-		if (sensors.getSpeed() > steerSensitivityOffset)
-			return (float) (targetAngle
-					/ (steerLock * (sensors.getSpeed() - steerSensitivityOffset) * wheelSensitivityCoeff));
-		else
-			return (targetAngle) / steerLock;
+    public double getAccel(SensorModel sensors) {
 
-	}
+        // checks if car is out of track
+        if (sensors.getTrackPosition() < 1 && sensors.getTrackPosition() > -1) {
+            // reading of sensor at +5 degree w.r.t. car axis
+            double rxSensor = (double) sensors.getTrackEdgeSensors()[10];
+            // reading of sensor parallel to car axis
+            double sensorsensor = (double) sensors.getTrackEdgeSensors()[9];
+            // reading of sensor at -5 degree w.r.t. car axis
+            double sxSensor = (double) sensors.getTrackEdgeSensors()[8];
 
-	private float getAccel(SensorModel sensors) {
+            double targetSpeed;
 
-		boolean automatico = false;
+            // track is straight and enough far from a turn so goes to max speed
+            if (sensorsensor > maxSpeedDist || (sensorsensor >= rxSensor && sensorsensor >= sxSensor)) {
+                targetSpeed = maxSpeed;
+            } else {
+                // approaching a turn on right
+                if (rxSensor > sxSensor) {
+                    // computing approximately the "angle" of turn
+                    double h = sensorsensor * sin5;
+                    double b = rxSensor - sensorsensor * cos5;
+                    double sinAngle = b * b / (h * h + b * b);
+                    // estimate the target speed depending on turn and on how close it is
+                    targetSpeed = maxSpeed * (sensorsensor * sinAngle / maxSpeedDist);
+                } // approaching a turn on left
+                else {
+                    // computing approximately the "angle" of turn
+                    double h = sensorsensor * sin5;
+                    double b = sxSensor - sensorsensor * cos5;
+                    double sinAngle = b * b / (h * h + b * b);
+                    // estimate the target speed depending on turn and on how close it is
+                    targetSpeed = maxSpeed * (sensorsensor * sinAngle / maxSpeedDist);
+                }
 
-		// checks if car is out of track
-		if (automatico){
-			if (sensors.getTrackPosition() < 1 && sensors.getTrackPosition() > -1) {
-				// reading of sensor at +5 degree w.r.t. car axis
-				float rxSensor = (float) sensors.getTrackEdgeSensors()[10];
-				// reading of sensor parallel to car axis
-				float sensorsensor = (float) sensors.getTrackEdgeSensors()[9];
-				// reading of sensor at -5 degree w.r.t. car axis
-				float sxSensor = (float) sensors.getTrackEdgeSensors()[8];
+            }
 
-				float targetSpeed;
+            // accel/brake command is exponentially scaled w.r.t. the difference between
+            // target speed and current one
+            return (double) (2 / (1 + Math.exp(sensors.getSpeed() - targetSpeed)) - 1);
+        } else {
+            return (double) 0.3; // when out of track returns a moderate acceleration command
+        }
+    }
 
-				// track is straight and enough far from a turn so goes to max speed
-				if (sensorsensor > maxSpeedDist || (sensorsensor >= rxSensor && sensorsensor >= sxSensor))
-					targetSpeed = maxSpeed;
-				else {
-					// approaching a turn on right
-					if (rxSensor > sxSensor) {
-						// computing approximately the "angle" of turn
-						float h = sensorsensor * sin5;
-						float b = rxSensor - sensorsensor * cos5;
-						float sinAngle = b * b / (h * h + b * b);
-						// estimate the target speed depending on turn and on how close it is
-						targetSpeed = maxSpeed * (sensorsensor * sinAngle / maxSpeedDist);
-					}
-					// approaching a turn on left
-					else {
-						// computing approximately the "angle" of turn
-						float h = sensorsensor * sin5;
-						float b = sxSensor - sensorsensor * cos5;
-						float sinAngle = b * b / (h * h + b * b);
-						// estimate the target speed depending on turn and on how close it is
-						targetSpeed = maxSpeed * (sensorsensor * sinAngle / maxSpeedDist);
-					}
+    @Override
+    public Action control(SensorModel sensors) {
+        boolean auto = false;
 
-				}
+        if (auto) {
+            // check if car is currently stuck
+            if (Math.abs(sensors.getAngleToTrackAxis()) > stuckAngle) {
+                // update stuck counter
+                stuck++;
+            } else {
+                // if not stuck reset stuck counter
+                stuck = 0;
+            }
 
-				// accel/brake command is exponentially scaled w.r.t. the difference between
-				// target speed and current one
-				return (float) (2 / (1 + Math.exp(sensors.getSpeed() - targetSpeed)) - 1);
-			} else
-				return (float) 0.3; // when out of track returns a moderate acceleration command
-		} else {
-			return acc;
-		}
-	}
-
-	public Action control(SensorModel sensors) {
-		// check if car is currently stuck
-		if (Math.abs(sensors.getAngleToTrackAxis()) > stuckAngle) {
-			// update stuck counter
-			stuck++;
-		} else {
-			// if not stuck reset stuck counter
-			stuck = 0;
-		}
-
-		// after car is stuck for a while apply recovering policy
-		if (stuck > stuckTime) {
-			/*
+            // after car is stuck for a while apply recovering policy
+            if (stuck > stuckTime) {
+                /*
 			 * set gear and sterring command assuming car is pointing in a direction out of
 			 * track
-			 */
+                 */
 
-			// to bring car parallel to track axis
-			float steer = (float) (-sensors.getAngleToTrackAxis() / steerLock);
-			int gear = -1; // gear R
+                // to bring car parallel to track axis
+                double steer = (double) (-sensors.getAngleToTrackAxis() / steerLock);
+                int gear = -1; // gear R
 
-			// if car is pointing in the correct direction revert gear and steer
-			if (sensors.getAngleToTrackAxis() * sensors.getTrackPosition() > 0) {
-				gear = 1;
-				steer = -steer;
-			}
-			clutch = clutching(sensors, clutch);
-			// build a CarControl variable and return it
-			Action action = new Action();
- 
-			action.gear = gear;
-			action.steering = steer;
-			action.accelerate = 1.0;
-			action.brake = 0;
-			action.clutch = clutch;
+                // if car is pointing in the correct direction revert gear and steer
+                if (sensors.getAngleToTrackAxis() * sensors.getTrackPosition() > 0) {
+                    gear = 1;
+                    steer = -steer;
+                }
+                clutch = clutching(sensors, clutch);
+                // build a CarControl variable and return it
 
-			
-			return action;
-		}
+                action.gear = gear;
+                action.steering = steer;
+                action.accelerate = 1.0;
+                action.brake = 0;
+                action.clutch = clutch;
 
-		else // car is not stuck
-		{
-			// compute accel/brake command
-			float accel_and_brake = getAccel(sensors);
-			// compute gear
-			int gear = getGear(sensors);
-			// compute steering
-			float steer = getSteer(sensors);
+            } else // car is not stuck
+            {
+                // compute accel/brake command
+                double accel_and_brake = getAccel(sensors);
+                // compute gear
+                int gear = getGear(sensors);
+                // compute steering
+                double steer = getSteer(sensors);
 
-			// normalize steering
-			if (steer < -1)
-				steer = -1;
-			if (steer > 1)
-				steer = 1;
+                // normalize steering
+                if (steer < -1) {
+                    steer = -1;
+                }
+                if (steer > 1) {
+                    steer = 1;
+                }
 
-			// set accel and brake from the joint accel/brake command
-			float accel, brake;
-			if (accel_and_brake > 0) {
-				accel = accel_and_brake;
-				brake = 0;
-			} else {
-				accel = 0;
-				// apply ABS to brake
-				brake = filterABS(sensors, -accel_and_brake);
-			}
+                // set accel and brake from the joint accel/brake command
+                double accel, brake;
+                if (accel_and_brake > 0) {
+                    accel = accel_and_brake;
+                    brake = 0;
+                } else {
+                    accel = 0;
+                    // apply ABS to brake
+                    brake = filterABS(sensors, -accel_and_brake);
+                }
 
-			clutch = clutching(sensors, clutch);
+                clutch = clutching(sensors, clutch);
 
-			// build a CarControl variable and return it
-			Action action = new Action();
-			action.gear = gear;
-			action.steering = steer;
-			action.accelerate = accel;
-			action.brake = brake;
-			action.clutch = clutch;
-			return action;
-		}
-	}
+                // build a CarControl variable and return it
+                action.gear = gear;
+                action.steering = steer;
+                action.accelerate = accel;
+                action.brake = brake;
+                action.clutch = clutch;
+            }
+        }
 
-	private float filterABS(SensorModel sensors, float brake) {
-		// convert speed to m/s
-		float speed = (float) (sensors.getSpeed() / 3.6);
-		// when spedd lower than min speed for abs do nothing
-		if (speed < absMinSpeed)
-			return brake;
+        action.gear = getGear(sensors);
+        action.brake = filterABS(sensors, action.brake);
+        action.clutch = clutching(sensors, action.clutch);
 
-		// compute the speed of wheels in m/s
-		float slip = 0.0f;
-		for (int i = 0; i < 4; i++) {
-			slip += sensors.getWheelSpinVelocity()[i] * wheelRadius[i];
-		}
-		// slip is the difference between actual speed of car and average speed of
-		// wheels
-		slip = speed - slip / 4.0f;
-		// when slip too high applu ABS
-		if (slip > absSlip) {
-			brake = brake - (slip - absSlip) / absRange;
-		}
+        try {
+            writeCSV(f, sensors);
+        } catch (IOException ex) {
+        }
 
-		// check brake is not negative, otherwise set it to zero
-		if (brake < 0)
-			return 0;
-		else
-			return brake;
-	}
+        return action;
+    }
 
-	float clutching(SensorModel sensors, float clutch) {
+    private double filterABS(SensorModel sensors, double brake) {
+        // convert speed to m/s
+        double speed = (double) (sensors.getSpeed() / 3.6);
+        // when spedd lower than min speed for abs do nothing
+        if (speed < absMinSpeed) {
+            return brake;
+        }
 
-		float maxClutch = clutchMax;
+        // compute the speed of wheels in m/s
+        double slip = 0.0f;
+        for (int i = 0; i < 4; i++) {
+            slip += sensors.getWheelSpinVelocity()[i] * wheelRadius[i];
+        }
+        // slip is the difference between actual speed of car and average speed of
+        // wheels
+        slip = speed - slip / 4.0f;
+        // when slip too high applu ABS
+        if (slip > absSlip) {
+            brake = brake - (slip - absSlip) / absRange;
+        }
 
-		// Check if the current situation is the race start
-		if (sensors.getCurrentLapTime() < clutchDeltaTime && getStage() == Stage.RACE
-				&& sensors.getDistanceRaced() < clutchDeltaRaced)
-			clutch = maxClutch;
+        // check brake is not negative, otherwise set it to zero
+        if (brake < 0) {
+            return 0;
+        } else {
+            return brake;
+        }
+    }
 
-		// Adjust the current value of the clutch
-		if (clutch > 0) {
-			double delta = clutchDelta;
-			if (sensors.getGear() < 2) {
-				// Apply a stronger clutch output when the gear is one and the race is just
-				// started
-				delta /= 2;
-				maxClutch *= clutchMaxModifier;
-				if (sensors.getCurrentLapTime() < clutchMaxTime)
-					clutch = maxClutch;
-			}
+    public double clutching(SensorModel sensors, double clutch) {
 
-			// check clutch is not bigger than maximum values
-			clutch = Math.min(maxClutch, clutch);
+        double maxClutch = clutchMax;
 
-			// if clutch is not at max value decrease it quite quickly
-			if (clutch != maxClutch) {
-				clutch -= delta;
-				clutch = Math.max((float) 0.0, clutch);
-			}
-			// if clutch is at max value decrease it very slowly
-			else
-				clutch -= clutchDec;
-		}
-		return clutch;
-	}
+        // Check if the current situation is the race start
+        if (sensors.getCurrentLapTime() < clutchDeltaTime && getStage() == Stage.RACE
+                && sensors.getDistanceRaced() < clutchDeltaRaced) {
+            clutch = maxClutch;
+        }
 
-	public float[] initAngles() {
+        // Adjust the current value of the clutch
+        if (clutch > 0) {
+            double delta = clutchDelta;
+            if (sensors.getGear() < 2) {
+                // Apply a stronger clutch output when the gear is one and the race is just
+                // started
+                delta /= 2;
+                maxClutch *= clutchMaxModifier;
+                if (sensors.getCurrentLapTime() < clutchMaxTime) {
+                    clutch = maxClutch;
+                }
+            }
 
-		float[] angles = new float[19];
+            // check clutch is not bigger than maximum values
+            clutch = Math.min(maxClutch, clutch);
 
-		/*
+            // if clutch is not at max value decrease it quite quickly
+            if (clutch != maxClutch) {
+                clutch -= delta;
+                clutch = Math.max((double) 0.0, clutch);
+            } // if clutch is at max value decrease it very slowly
+            else {
+                clutch -= clutchDec;
+            }
+        }
+        return clutch;
+    }
+
+    @Override
+    public double[] initAngles() {
+
+        double[] angles = new double[19];
+
+        /*
 		 * set angles as
 		 * {-90,-75,-60,-45,-30,-20,-15,-10,-5,0,5,10,15,20,30,45,60,75,90}
-		 */
-		for (int i = 0; i < 5; i++) {
-			angles[i] = -90 + i * 15;
-			angles[18 - i] = 90 - i * 15;
-		}
+         */
+        for (int i = 0; i < 5; i++) {
+            angles[i] = -90 + i * 15;
+            angles[18 - i] = 90 - i * 15;
+        }
 
-		for (int i = 5; i < 9; i++) {
-			angles[i] = -20 + (i - 5) * 5;
-			angles[18 - i] = 20 - (i - 5) * 5;
-		}
-		angles[9] = 0;
-		return angles;
-	}
+        for (int i = 5; i < 9; i++) {
+            angles[i] = -20 + (i - 5) * 5;
+            angles[18 - i] = 20 - (i - 5) * 5;
+        }
+        angles[9] = 0;
+        return angles;
+    }
+
+    public void writeCSV(File file, SensorModel sensors) throws IOException {
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
+            // input
+            bw.append(action.accelerate + "; ");
+            bw.append(action.brake + "; ");
+            bw.append(action.gear + "; ");
+            // output
+            bw.append(sensors.getSpeed() + "; ");
+            bw.append(sensors.getTrackPosition() + "; ");
+            bw.append(sensors.getTrackEdgeSensors()[3] + "; ");
+            bw.append(sensors.getTrackEdgeSensors()[6] + "; ");
+            bw.append(sensors.getTrackEdgeSensors()[9] + "; ");
+            bw.append(sensors.getTrackEdgeSensors()[12] + "; ");
+            bw.append(sensors.getTrackEdgeSensors()[15] + "; ");
+            bw.append(sensors.getAngleToTrackAxis() + "\n");
+        }
+    }
+
 }

@@ -1,6 +1,7 @@
 package scr;
 
 import java.util.StringTokenizer;
+import javax.swing.SwingUtilities;
 import scr.Controller.Stage;
 
 /**
@@ -33,19 +34,23 @@ public class Client {
 	 *             stage: 0 is WARMUP, 1 is QUALIFYING, 2 is RACE, others value
 	 *             means UNKNOWN (default is UNKNOWN) <trackName:name> is used to
 	 *             set the name of current track
+     
 	 */
-	public static void main(String[] args) throws InterruptedException {
+	public static void main(String[] args) {
             
 		parseParameters(args);
 		SocketHandler mySocket = new SocketHandler(host, port, verbose);
 		String inMsg;
-
+                
 		Controller driver = load(args[0]);
-		driver.setStage(stage);
+                
+                //SwingUtilities.invokeLater(() -> new CharReader((SimpleDriver) driver));
+                
+                driver.setStage(stage);
 		driver.setTrackName(trackName);
 
 		/* Build init string */
-		float[] angles = driver.initAngles();
+		double[] angles = driver.initAngles();
 		String initStr = clientId + "(init";
 		for (int i = 0; i < angles.length; i++) {
 			initStr = initStr + " " + angles[i];
