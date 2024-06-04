@@ -6,10 +6,16 @@ import java.io.FileWriter;
 import java.io.IOException;
 import javax.swing.SwingUtilities;
 
-public class SimpleDriver extends Controller {
+public final class SimpleDriver extends Controller {
 
     public Action action;
+    public char ch;
     private File f;
+    private NearestNeighbor knn;
+    private String prototypes_filename;
+    private boolean auto;
+    private boolean addestramento;
+    private boolean guidaAutonoma;
 
     /* Gear Changing Constants */
     final int[] gearUp = {5000, 6000, 6000, 6500, 7000, 0};
@@ -51,14 +57,27 @@ public class SimpleDriver extends Controller {
     // current clutch
     private double clutch = 0;
 
-    public SimpleDriver() {
+    public SimpleDriver(boolean auto, boolean addestramento, boolean guidaAutonoma) {
         action = new Action();
-        this.f = new File("ciccio.csv");
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-            bw.append("Accelerazione; Freno; Marcia; Velocità; DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia");
-        } catch (IOException ex) {
+        this.auto = auto;
+        this.addestramento = addestramento;
+        this.guidaAutonoma = guidaAutonoma;
+
+        if (addestramento) {
+            this.f = new File("ciccio.csv");
+            try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
+                bw.append("Velocità; DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia; Classe\n");
+            } catch (IOException ex) {
+            }
+            keyboardCarControl();
+            SwingUtilities.invokeLater(() -> new CharReader(this));
         }
-        SwingUtilities.invokeLater(() -> new CharReader(this));
+
+        if (guidaAutonoma) {
+            prototypes_filename = "C:\\Users\\LENOVO\\Desktop\\Torc\\classes\\ciccio.csv";
+            knn = new NearestNeighbor(prototypes_filename);
+        }
+
     }
 
     @Override
@@ -154,7 +173,6 @@ public class SimpleDriver extends Controller {
 
     @Override
     public Action control(SensorModel sensors) {
-        boolean auto = false;
 
         if (auto) {
             // check if car is currently stuck
@@ -229,15 +247,20 @@ public class SimpleDriver extends Controller {
                 action.clutch = clutch;
             }
         }
-        if (action.gear >= 0) {
-            action.gear = getGear(sensors);
-        }
+
+        action.gear = getGear(sensors);
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
 
-        try {
-            writeCSV(f, sensors);
-        } catch (IOException ex) {
+        if (addestramento) {
+            try {
+                writeCSV(f, sensors);
+            } catch (IOException ex) {
+            }
+        }
+
+        if (guidaAutonoma) {
+            predictControl(sensors);
         }
 
         return action;
@@ -332,13 +355,31 @@ public class SimpleDriver extends Controller {
         return angles;
     }
 
+    public void keyboardCarControl() {
+        switch (ch) {
+            case 'w' -> {
+                accelera();
+            }
+            case 's' -> {
+                frena();
+            }
+            case 'a' -> {
+                sterzaSX();
+            }
+            case 'd' -> {
+                sterzaDX();
+            }
+            case 'r' -> {
+                retro();
+            }
+            default -> {
+                setDefault();
+            }
+        }
+    }
+
     public void writeCSV(File file, SensorModel sensors) throws IOException {
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
-            // input
-            bw.append(action.accelerate + "; ");
-            bw.append(action.brake + "; ");
-            bw.append(action.gear + "; ");
-            // output
             bw.append(sensors.getSpeed() + "; ");
             bw.append(sensors.getTrackPosition() + "; ");
             bw.append(sensors.getTrackEdgeSensors()[3] + "; ");
@@ -346,8 +387,102 @@ public class SimpleDriver extends Controller {
             bw.append(sensors.getTrackEdgeSensors()[9] + "; ");
             bw.append(sensors.getTrackEdgeSensors()[12] + "; ");
             bw.append(sensors.getTrackEdgeSensors()[15] + "; ");
-            bw.append(sensors.getAngleToTrackAxis() + "\n");
+            bw.append(sensors.getAngleToTrackAxis() + "; ");
+            bw.append((ch == 'w' ? String.valueOf(1)
+                    : ch == 's' ? String.valueOf(2)
+                            : ch == 'a' ? String.valueOf(3)
+                                    : ch == 'd' ? String.valueOf(4)
+                                            : String.valueOf(5)) + '\n');
         }
     }
 
+    public void predictControl(SensorModel sensors) {
+        //valore di k per il K-NN. Se voglio usare NN, allora k=1 altrimenti k= (es) 5
+        int k = 5;
+
+        DrivingData dd = new DrivingData(
+                sensors.getSpeed(),
+                sensors.getTrackPosition(),
+                sensors.getTrackEdgeSensors()[3],
+                sensors.getTrackEdgeSensors()[6],
+                sensors.getTrackEdgeSensors()[9],
+                sensors.getTrackEdgeSensors()[12],
+                sensors.getTrackEdgeSensors()[15],
+                sensors.getAngleToTrackAxis()
+        );
+
+        int predictedClass = knn.classify(dd, k);
+        System.out.println(predictedClass);
+
+        autoControl(predictedClass);
+    }
+
+    private void autoControl(int cls) {
+        switch (cls) {
+            case 1 -> {
+                accelera();
+            }
+            case 2 -> {
+                frena();
+            }
+            case 3 -> {
+                sterzaSX();
+            }
+            case 4 -> {
+                sterzaDX();
+            }
+            case 5 -> {
+                retro();
+            }
+            default -> {
+                setDefault();
+            }
+        }
+    }
+
+    private void accelera() {
+        action.steering = 0;
+        action.accelerate = Math.log(action.accelerate + 2);
+        action.brake = 0;
+    }
+
+    private void frena() {
+        action.steering = 0;
+        action.accelerate -= 0.4;
+        action.brake += 0.2;
+    }
+
+    private void sterzaSX() {
+        if (action.steering < 0) {
+            action.steering = 0;
+        }
+        action.steering += 0.1;
+        action.accelerate -= 0.2;
+    }
+
+    private void sterzaDX() {
+        if (action.steering > 0) {
+            action.steering = 0;
+        }
+        action.steering -= 0.1;
+        action.accelerate -= 0.2;
+    }
+
+    private void retro() {
+        action.gear = -1;
+        action.clutch = 1;
+        if (action.steering > 0) {
+            action.steering -= 0.1;
+        } else if (action.steering < 0) {
+            action.steering += 0.1;
+        }
+        action.accelerate = 0.4;
+    }
+
+    private void setDefault(){
+        action.accelerate = 0;
+        action.steering = 0;
+        action.brake = 0;
+    }
+    
 }

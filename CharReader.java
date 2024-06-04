@@ -9,8 +9,7 @@ import javax.swing.JTextField;
 public class CharReader extends JFrame {
 
     private JTextField inputField;
-    private SimpleDriver sd;
-    private SensorModel sensors;
+    private final SimpleDriver sd;
 
     public CharReader(SimpleDriver sd) {
         this.sd = sd;
@@ -32,48 +31,8 @@ public class CharReader extends JFrame {
 
                 // Clear the text field
                 inputField.setText("");
-
-                switch (ch) {
-                    case 'w' -> {
-                        sd.action.accelerate = Math.log(sd.action.accelerate + 2);
-                        sd.action.steering = 0;
-                        sd.action.brake = 0;
-                    }
-                    case 's' -> {
-                        sd.action.brake = Math.log(sd.action.brake + 2);
-                        sd.action.accelerate = 0;
-                        sd.action.steering = 0;
-                    }
-                    case 'a' -> {
-                        sd.action.accelerate -= 0.2;
-                        sd.action.brake = 0;
-                        if (sd.action.steering < 0) {
-                            sd.action.steering = 0;
-                        }
-                        sd.action.steering += 0.1;
-                    }
-                    case 'd' -> {
-                        sd.action.brake = 0;
-                        sd.action.accelerate -= 0.2;
-                        if (sd.action.steering > 0) {
-                            sd.action.steering = 0;
-                        }
-                        sd.action.steering += -0.1;
-                    }
-                    case 'r' -> {
-                        if (sd.action.gear > 0) {
-                            sd.action.gear = -1;
-                        } else {
-                            sd.action.gear = 0;
-                        }
-                        
-                    }
-                    default -> {
-                        sd.action.accelerate = 0;
-                        sd.action.brake = 0;
-                        sd.action.steering = 0;
-                    }
-                }
+                sd.ch = ch;
+                sd.keyboardCarControl();
 
                 // Exit if 'p' is pressed
                 if (ch == 'p') {

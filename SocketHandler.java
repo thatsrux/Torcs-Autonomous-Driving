@@ -40,7 +40,7 @@ public class SocketHandler {
     public void send(String msg) {
 
         if (verbose) {
-            System.out.println("Sending: " + msg);
+            //System.out.println("Sending: " + msg);
         }
         try {
             byte[] buffer = msg.getBytes();
@@ -57,7 +57,7 @@ public class SocketHandler {
             socket.receive(packet);
             String received = new String(packet.getData(), 0, packet.getLength());
             if (verbose) {
-                System.out.println("Received: " + received);
+                //System.out.println("Received: " + received);
             }
             return received;
         } catch (SocketTimeoutException se) {
