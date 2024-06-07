@@ -248,14 +248,17 @@ public final class SimpleDriver extends Controller {
             }
         }
 
-        action.gear = getGear(sensors);
+        if (action.gear >= 0){
+            action.gear = getGear(sensors);
+        }
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
 
         if (addestramento) {
             try {
                 writeCSV(f, sensors);
-            } catch (IOException ex) {
+                Thread.sleep(100);
+            } catch (Exception ex) {
             }
         }
 
@@ -448,7 +451,7 @@ public final class SimpleDriver extends Controller {
 
     private void frena() {
         action.steering = 0;
-        action.accelerate -= 0.4;
+        action.accelerate = 0;
         action.brake += 0.2;
     }
 
@@ -469,8 +472,12 @@ public final class SimpleDriver extends Controller {
     }
 
     private void retro() {
-        action.gear = -1;
-        action.clutch = 1;
+        if (action.gear > 0){
+            action.gear = -1;
+        } else {
+            action.gear = 1;
+        }
+        
         if (action.steering > 0) {
             action.steering -= 0.1;
         } else if (action.steering < 0) {
