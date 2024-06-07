@@ -32,8 +32,13 @@ public class CharReader extends JFrame {
                 // Clear the text field
                 inputField.setText("");
                 sd.ch = ch;
-                sd.keyboardCarControl();
 
+                if(ch == 'l'){
+                    sd.lettura = !sd.lettura;
+                } else {
+                    sd.keyboardCarControl();
+                }
+                
                 // Exit if 'p' is pressed
                 if (ch == 'p') {
                     System.exit(0);

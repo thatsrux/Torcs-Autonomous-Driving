@@ -17,7 +17,7 @@ public class NearestNeighbor {
         this.trainingData = new ArrayList<>();
         this.kdtree = null;
         this.classCounts = new int[10]; // Assuming classes are labeled 0-9
-        this.firstLineOfTheFile = "Velocità; DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia; Classe";
+        this.firstLineOfTheFile = "DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia; Accel; Brake; Steer";
         this.readPointsFromCSV(filename);
     }
 

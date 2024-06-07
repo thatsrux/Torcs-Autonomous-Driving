@@ -10,6 +10,9 @@ public final class SimpleDriver extends Controller {
 
     public Action action;
     public char ch;
+    public boolean lettura = false;
+    private SensorModel s;
+
     private File f;
     private NearestNeighbor knn;
     private String prototypes_filename;
@@ -66,7 +69,7 @@ public final class SimpleDriver extends Controller {
         if (addestramento) {
             this.f = new File("ciccio.csv");
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-                bw.append("Velocità; DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia; Classe\n");
+                bw.append("DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia; Accel; Brake; Steer\n");
             } catch (IOException ex) {
             }
             keyboardCarControl();
@@ -74,7 +77,7 @@ public final class SimpleDriver extends Controller {
         }
 
         if (guidaAutonoma) {
-            prototypes_filename = "C:\\Users\\LENOVO\\Desktop\\Torc\\classes\\ciccio.csv";
+            prototypes_filename = "ciccio.csv";
             knn = new NearestNeighbor(prototypes_filename);
         }
 
@@ -173,7 +176,7 @@ public final class SimpleDriver extends Controller {
 
     @Override
     public Action control(SensorModel sensors) {
-
+        s = sensors;
         if (auto) {
             // check if car is currently stuck
             if (Math.abs(sensors.getAngleToTrackAxis()) > stuckAngle) {
@@ -248,16 +251,13 @@ public final class SimpleDriver extends Controller {
             }
         }
 
-        action.gear = getGear(sensors);
+        if (action.gear >= 0){
+            action.gear = getGear(sensors);
+        }
+    
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
 
-        if (addestramento) {
-            try {
-                writeCSV(f, sensors);
-            } catch (IOException ex) {
-            }
-        }
 
         if (guidaAutonoma) {
             predictControl(sensors);
@@ -356,6 +356,14 @@ public final class SimpleDriver extends Controller {
     }
 
     public void keyboardCarControl() {
+
+        if (addestramento & lettura) {
+            try {
+                writeCSV(f, s);
+            } catch (Exception ex) {
+            }
+        }
+
         switch (ch) {
             case 'w' -> {
                 accelera();
@@ -378,9 +386,8 @@ public final class SimpleDriver extends Controller {
         }
     }
 
-    public void writeCSV(File file, SensorModel sensors) throws IOException {
+    public void writeCSV(File file, SensorModel sensors) throws Exception {
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
-            bw.append(sensors.getSpeed() + "; ");
             bw.append(sensors.getTrackPosition() + "; ");
             bw.append(sensors.getTrackEdgeSensors()[3] + "; ");
             bw.append(sensors.getTrackEdgeSensors()[6] + "; ");
@@ -388,11 +395,9 @@ public final class SimpleDriver extends Controller {
             bw.append(sensors.getTrackEdgeSensors()[12] + "; ");
             bw.append(sensors.getTrackEdgeSensors()[15] + "; ");
             bw.append(sensors.getAngleToTrackAxis() + "; ");
-            bw.append((ch == 'w' ? String.valueOf(1)
-                    : ch == 's' ? String.valueOf(2)
-                            : ch == 'a' ? String.valueOf(3)
-                                    : ch == 'd' ? String.valueOf(4)
-                                            : String.valueOf(5)) + '\n');
+            bw.append(action.accelerate + '; ');
+            bw.append(action.brake + '; ');
+            bw.append(action.steering + '\n');
         }
     }
 
@@ -401,7 +406,6 @@ public final class SimpleDriver extends Controller {
         int k = 5;
 
         DrivingData dd = new DrivingData(
-                sensors.getSpeed(),
                 sensors.getTrackPosition(),
                 sensors.getTrackEdgeSensors()[3],
                 sensors.getTrackEdgeSensors()[6],
@@ -419,19 +423,19 @@ public final class SimpleDriver extends Controller {
 
     private void autoControl(int cls) {
         switch (cls) {
-            case 1 -> {
+            case 0 -> {
                 accelera();
             }
-            case 2 -> {
+            case 1 -> {
                 frena();
             }
-            case 3 -> {
+            case 2 -> {
                 sterzaSX();
             }
-            case 4 -> {
+            case 3 -> {
                 sterzaDX();
             }
-            case 5 -> {
+            case 4 -> {
                 retro();
             }
             default -> {
@@ -469,8 +473,11 @@ public final class SimpleDriver extends Controller {
     }
 
     private void retro() {
-        action.gear = -1;
-        action.clutch = 1;
+        if (action.gear >= 0){
+            action.gear = -1;
+        } else {
+            action.gear = 1;
+        }
         if (action.steering > 0) {
             action.steering -= 0.1;
         } else if (action.steering < 0) {

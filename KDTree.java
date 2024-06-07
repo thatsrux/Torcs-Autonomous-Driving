@@ -8,7 +8,7 @@ class KDTree {
     private final int dim; // Number of dimensions
 
     public KDTree(List<DrivingData> points) {
-        this.dim = 8;
+        this.dim = 7;
         root = buildTree(points, 0);
     }
 

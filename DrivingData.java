@@ -1,7 +1,6 @@
 package scr;
 
 public class DrivingData {
-    private final double speed;
     private final double trackPos;
     private final double sensorSX1;
     private final double sensorSX2;
@@ -16,8 +15,7 @@ public class DrivingData {
     Chiamo questo costruttore quando ho la classe di appartenenza e sto costruendo il dataset. 
     In alternativa, quando voglio classificare un nuovo campione, uso l'altro costruttore.
     */
-    public DrivingData(double speed, double trackPos, double sensorSX1, double sensorSX2, double sensorC, double sensorDX1, double sensorDX2, double angle, int cls) {
-        this.speed = speed;
+    public DrivingData(double trackPos, double sensorSX1, double sensorSX2, double sensorC, double sensorDX1, double sensorDX2, double angle, int cls) {
         this.trackPos = trackPos;
         this.sensorSX1 = sensorSX1;
         this.sensorSX2 = sensorSX2;
@@ -28,8 +26,7 @@ public class DrivingData {
         this.cls = cls;
     }
 
-    public DrivingData(double speed, double trackPos, double sensorSX1, double sensorSX2, double sensorC, double sensorDX1, double sensorDX2, double angle) {
-        this.speed = speed;
+    public DrivingData(double trackPos, double sensorSX1, double sensorSX2, double sensorC, double sensorDX1, double sensorDX2, double angle) {
         this.trackPos = trackPos;
         this.sensorSX1 = sensorSX1;
         this.sensorSX2 = sensorSX2;
@@ -45,20 +42,18 @@ public class DrivingData {
     */
     public DrivingData (String line){
         String[] parts = line.split(";");
-        this.speed = Double.parseDouble(parts[0].trim());
-        this.trackPos = Double.parseDouble(parts[1].trim());
-        this.sensorSX1 = Double.parseDouble(parts[2].trim());
-        this.sensorSX2 = Double.parseDouble(parts[3].trim());
-        this.sensorC = Double.parseDouble(parts[4].trim());
-        this.sensorDX1 = Double.parseDouble(parts[5].trim());
-        this.sensorDX2 = Double.parseDouble(parts[6].trim());
-        this.angle = Double.parseDouble(parts[7].trim());
-        this.cls = Integer.parseInt(parts[8].trim());
+        this.trackPos = Double.parseDouble(parts[0].trim());
+        this.sensorSX1 = Double.parseDouble(parts[1].trim());
+        this.sensorSX2 = Double.parseDouble(parts[2].trim());
+        this.sensorC = Double.parseDouble(parts[3].trim());
+        this.sensorDX1 = Double.parseDouble(parts[4].trim());
+        this.sensorDX2 = Double.parseDouble(parts[5].trim());
+        this.angle = Double.parseDouble(parts[6].trim());
+        this.cls = Integer.parseInt(parts[7].trim());
     }
  
     public double distance(DrivingData other) {
-        return Math.sqrt(Math.pow(this.speed - other.speed, 2)
-                + Math.pow(this.trackPos - other.trackPos, 2)
+        return Math.sqrt(Math.pow(this.trackPos - other.trackPos, 2)
                 + Math.pow(this.sensorSX1 - other.sensorSX1, 2)
                 + Math.pow(this.sensorSX2 - other.sensorSX2, 2)
                 + Math.pow(this.sensorC - other.sensorC, 2)
@@ -70,27 +65,24 @@ public class DrivingData {
     public double getCoordinate(int axis) {
         switch (axis) {
             case 0 -> {
-                return speed;
-            }
-            case 1 -> {
                 return trackPos;
             }
-            case 2 -> {
+            case 1 -> {
                 return sensorSX1;
             }
-            case 3 -> {
+            case 2 -> {
                 return sensorSX2;
             }
-            case 4 -> {
+            case 3 -> {
                 return sensorC;
             }
-            case 5 -> {
+            case 4 -> {
                 return sensorDX1;
             }
-            case 6 -> {
+            case 5 -> {
                 return sensorDX2;
             }
-            case 7 -> {
+            case 6 -> {
                 return angle;
             }
             default -> throw new IllegalArgumentException("Invalid axis: " + axis);
