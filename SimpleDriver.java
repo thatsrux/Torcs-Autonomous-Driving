@@ -6,9 +6,6 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.lang.ModuleLayer.Controller;
-
-import javax.swing.Action;
 import javax.swing.SwingUtilities;
 import java.util.*;
 
@@ -427,9 +424,9 @@ public final class SimpleDriver extends Controller {
         int cls;
 
             if(ch == 'w' && action.accelerate < 0.7)
-            cls = 1;
+                cls = 1;
             else if(ch == 'w')
-            cls = 2;
+                cls = 2;
             else if(ch == 's')
             cls = 3;
             else if(ch == 'a' && action.steering < 0.15) //sterzaSx poco
@@ -446,8 +443,8 @@ public final class SimpleDriver extends Controller {
             cls = 9;
             else if(ch == 'r')
             cls = 10;
-
-
+            else
+                cls = -1;
 
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
             bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
@@ -460,7 +457,7 @@ public final class SimpleDriver extends Controller {
             bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200)+ "; ");
             bw.append(minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ) + "; ");
             bw.append(minMaxNormalizer(sensors.getSpeed(), 0, 260) + "; ");
-            bw.append(cls + '\n');
+            bw.append(cls + "\n");
         }
     }
 
@@ -641,6 +638,20 @@ private void acceleraManuale() {
         }
         action.steering = -0.4;
         action.accelerate = 0;
+    }
+
+    private void retro() {
+        if (action.gear >= 0) {
+            action.gear = -1;
+        } else {
+            action.gear = 1;
+        }
+        if (action.steering > 0) {
+            action.steering -= 0.1;
+        } else if (action.steering < 0) {
+            action.steering += 0.1;
+        }
+        action.accelerate = 0.4;
     }
 
     private void setDefault() {
