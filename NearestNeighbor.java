@@ -17,7 +17,7 @@ public class NearestNeighbor {
         this.trainingData = new ArrayList<>();
         this.kdtree = null;
         this.classCounts = new int[10]; // Assuming classes are labeled 0-9
-        this.firstLineOfTheFile = "Velocità; DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia; Classe";
+        this.firstLineOfTheFile = "DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe";
         this.readPointsFromCSV(filename);
     }
 
@@ -33,9 +33,7 @@ public class NearestNeighbor {
                 trainingData.add(new DrivingData(line));
             }
             reader.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        } catch (IOException e) {}
         this.kdtree = new KDTree(trainingData); // Inizializza il KDTree utilizzando i punti letti
     }
 

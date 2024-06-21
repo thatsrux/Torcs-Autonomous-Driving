@@ -1,17 +1,21 @@
 package scr;
 
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
+import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import javax.swing.SwingUtilities;
+import java.util.*;
 
 public final class SimpleDriver extends Controller {
 
     public Action action;
     public char ch;
     private File f;
-    private NearestNeighbor knn;
+    //private NearestNeighbor knn;
+    private NearestNeighbor2 nn;
     private String prototypes_filename;
     private boolean auto;
     private boolean addestramento;
@@ -45,7 +49,7 @@ public final class SimpleDriver extends Controller {
     /* Clutching Constants */
     final double clutchMax = (double) 0.5;
     final double clutchDelta = (double) 0.05;
-    final double clutchRange = (double) 0.82;
+    //final double clutchRange = (double) 0.82;
     final double clutchDeltaTime = (double) 0.02;
     final double clutchDeltaRaced = 10;
     final double clutchDec = (double) 0.01;
@@ -56,6 +60,39 @@ public final class SimpleDriver extends Controller {
 
     // current clutch
     private double clutch = 0;
+    private List<Double> trackPosList = new ArrayList<>();
+    private List<Double> sensorSX1List = new ArrayList<>();
+    private List<Double> sensorSX2List = new ArrayList<>();
+    private List<Double> sensorSX3List = new ArrayList<>();
+    private List<Double> sensorCList = new ArrayList<>();
+    private List<Double> sensorDX1List = new ArrayList<>();
+    private List<Double> sensorDX2List = new ArrayList<>();
+    private List<Double> sensorDX3List = new ArrayList<>();
+    private List<Double> angleList = new ArrayList<>();
+    private List<Double> speedList = new ArrayList<>();
+    private List<Integer> classList = new ArrayList<>();
+
+    private double trackPosMean;
+    private double sensorSX1Mean;
+    private double sensorSX2Mean;
+    private double sensorSX3Mean;
+    private double sensorCMean;
+    private double sensorDX1Mean;
+    private double sensorDX2Mean;
+    private double sensorDX3Mean;
+    private double angleMean;
+    private double speedMean;
+
+    private double trackPosSTD;
+    private double sensorSX1STD;
+    private double sensorSX2STD;
+    private double sensorSX3STD;
+    private double sensorCSTD;
+    private double sensorDX1STD;
+    private double sensorDX2STD;
+    private double sensorDX3STD;
+    private double angleSTD;
+    private double speedSTD;
 
     public SimpleDriver(boolean auto, boolean addestramento, boolean guidaAutonoma) {
         action = new Action();
@@ -64,9 +101,9 @@ public final class SimpleDriver extends Controller {
         this.guidaAutonoma = guidaAutonoma;
 
         if (addestramento) {
-            this.f = new File("ciccio.csv");
+            this.f = new File("dataset.csv");
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-                bw.append("Velocità; DistanzaLineaCentrale; SensoreSXSX; SensoreSX; SensoreCentrale; SensoreDX; SensoreDXDX; AngoloTraccia; Classe\n");
+                bw.append("DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe\n");
             } catch (IOException ex) {
             }
             keyboardCarControl();
@@ -74,10 +111,11 @@ public final class SimpleDriver extends Controller {
         }
 
         if (guidaAutonoma) {
-            prototypes_filename = "C:\\Users\\LENOVO\\Desktop\\Torc\\classes\\ciccio.csv";
-            knn = new NearestNeighbor(prototypes_filename);
+            prototypes_filename = "dataset.csv";
+            //knn = new NearestNeighbor(prototypes_filename);
+            nn = new NearestNeighbor2();
+            nn.readPointsFromCSV(prototypes_filename);
         }
-
     }
 
     @Override
@@ -248,7 +286,10 @@ public final class SimpleDriver extends Controller {
             }
         }
 
-        action.gear = getGear(sensors);
+        if (action.gear >= 0) {
+            action.gear = getGear(sensors);
+        }
+
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
 
@@ -262,7 +303,7 @@ public final class SimpleDriver extends Controller {
         if (guidaAutonoma) {
             predictControl(sensors);
         }
-
+        
         return action;
     }
 
@@ -358,16 +399,16 @@ public final class SimpleDriver extends Controller {
     public void keyboardCarControl() {
         switch (ch) {
             case 'w' -> {
-                accelera();
+                acceleraAuto1();
             }
             case 's' -> {
                 frena();
             }
             case 'a' -> {
-                sterzaSX();
+                sterzaSXAuto1();
             }
             case 'd' -> {
-                sterzaDX();
+                sterzaDXAuto1();
             }
             case 'r' -> {
                 retro();
@@ -380,59 +421,100 @@ public final class SimpleDriver extends Controller {
 
     public void writeCSV(File file, SensorModel sensors) throws IOException {
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
-            bw.append(sensors.getSpeed() + "; ");
-            bw.append(sensors.getTrackPosition() + "; ");
-            bw.append(sensors.getTrackEdgeSensors()[3] + "; ");
-            bw.append(sensors.getTrackEdgeSensors()[6] + "; ");
-            bw.append(sensors.getTrackEdgeSensors()[9] + "; ");
-            bw.append(sensors.getTrackEdgeSensors()[12] + "; ");
-            bw.append(sensors.getTrackEdgeSensors()[15] + "; ");
-            bw.append(sensors.getAngleToTrackAxis() + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200) + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[6], -1, 200) + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[8], -1, 200) + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[9], -1, 200) + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[10], -1, 200) + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[12], -1, 200) + "; ");
+            bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200)+ "; ");
+            bw.append(minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ) + "; ");
+            bw.append(minMaxNormalizer(sensors.getSpeed(), 0, 260) + "; ");
             bw.append((ch == 'w' ? String.valueOf(1)
                     : ch == 's' ? String.valueOf(2)
                             : ch == 'a' ? String.valueOf(3)
                                     : ch == 'd' ? String.valueOf(4)
-                                            : String.valueOf(5)) + '\n');
+                                            //                                            : ch == 'a' ? String.valueOf(5)
+                                            //                                                    : ch == 'd'? String.valueOf(6)
+                                            //                                                            : ch == 'w'? String.valueOf(7)
+                                            : String.valueOf(8)) + '\n');
         }
     }
 
     public void predictControl(SensorModel sensors) {
         //valore di k per il K-NN. Se voglio usare NN, allora k=1 altrimenti k= (es) 5
-        int k = 5;
+        //int k = 1;
+/*
+        DrivingData dd = new DrivingData(
+                (sensors.getTrackPosition() - trackPosMean) / trackPosSTD,
+                (sensors.getTrackEdgeSensors()[3] - sensorSX3Mean) / sensorSX3STD, //SX3
+                (sensors.getTrackEdgeSensors()[6] - sensorSX2Mean) / sensorSX2STD, //SX2
+                (sensors.getTrackEdgeSensors()[8] - sensorSX1Mean) / sensorSX1STD, //SX1
+                (sensors.getTrackEdgeSensors()[9] - sensorCMean) / sensorCSTD,//CC
+                (sensors.getTrackEdgeSensors()[10] - sensorDX1Mean) / sensorDX1STD, //DX1
+                (sensors.getTrackEdgeSensors()[12] - sensorDX2Mean) / sensorDX2STD,//DX2
+                (sensors.getTrackEdgeSensors()[15] - sensorDX3Mean) / sensorDX3STD, //DX3
+                (sensors.getAngleToTrackAxis() - angleMean) / angleSTD,
+                (sensors.getSpeed() - speedMean) / speedSTD
+        );*/
 
         DrivingData dd = new DrivingData(
-                sensors.getSpeed(),
-                sensors.getTrackPosition(),
-                sensors.getTrackEdgeSensors()[3],
-                sensors.getTrackEdgeSensors()[6],
-                sensors.getTrackEdgeSensors()[9],
-                sensors.getTrackEdgeSensors()[12],
-                sensors.getTrackEdgeSensors()[15],
-                sensors.getAngleToTrackAxis()
+                minMaxNormalizer(sensors.getTrackPosition(), -2 , 2),
+                minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200),
+                minMaxNormalizer(sensors.getTrackEdgeSensors()[6], -1, 200),
+                minMaxNormalizer(sensors.getTrackEdgeSensors()[8], -1, 200),
+                minMaxNormalizer(sensors.getTrackEdgeSensors()[9], -1, 200),
+                minMaxNormalizer(sensors.getTrackEdgeSensors()[10], -1, 200),
+                minMaxNormalizer(sensors.getTrackEdgeSensors()[12], -1, 200),
+                minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200),
+                minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ),
+                minMaxNormalizer(sensors.getSpeed(), 0, 260)      
         );
+/*
+        DrivingData dd = new DrivingData(
+                sensors.getTrackPosition(),
+                sensors.getTrackEdgeSensors()[3], //SX3
+                sensors.getTrackEdgeSensors()[6], //SX2
+                sensors.getTrackEdgeSensors()[8], //SX1
+                sensors.getTrackEdgeSensors()[9],//CC
+                sensors.getTrackEdgeSensors()[10], //DX1
+                sensors.getTrackEdgeSensors()[12],//DX2
+                sensors.getTrackEdgeSensors()[15], //DX3
+                sensors.getAngleToTrackAxis(),
+                sensors.getSpeed()
+        );*/
 
-        int predictedClass = knn.classify(dd, k);
+        //int predictedClass = knn.classify(dd, k);
+        int predictedClass = nn.findNearestNeighbor(dd).cls;
+
         System.out.println(predictedClass);
-
         autoControl(predictedClass);
+
     }
 
     private void autoControl(int cls) {
         switch (cls) {
             case 1 -> {
-                accelera();
+                acceleraAuto1();
             }
             case 2 -> {
                 frena();
             }
             case 3 -> {
-                sterzaSX();
+                sterzaSXAuto1();
             }
             case 4 -> {
-                sterzaDX();
+                sterzaDXAuto1();
             }
             case 5 -> {
-                retro();
+                sterzaSXAuto2();
+            }
+            case 6 -> {
+                sterzaDXAuto2();
+            }
+            case 7 -> {
+                acceleraAuto2();
             }
             default -> {
                 setDefault();
@@ -440,37 +522,87 @@ public final class SimpleDriver extends Controller {
         }
     }
 
-    private void accelera() {
+    private void acceleraManuale() {
         action.steering = 0;
-        action.accelerate = Math.log(action.accelerate + 2);
+        action.accelerate += 0.3;
+        action.brake = 0;
+    }
+
+    private void acceleraAuto1() {
+        action.steering = 0;
+        action.accelerate = 1;
+        action.brake = 0;
+    }
+
+    private void acceleraAuto2() {
+        action.steering = 0;
+        action.accelerate = 1;
         action.brake = 0;
     }
 
     private void frena() {
+        if (action.accelerate == 0) {
+            action.brake += 0.2;
+        }
+        action.brake = 1;
         action.steering = 0;
         action.accelerate -= 0.4;
-        action.brake += 0.2;
     }
 
-    private void sterzaSX() {
+    private void sterzaSXManuale() {
         if (action.steering < 0) {
             action.steering = 0;
         }
         action.steering += 0.1;
-        action.accelerate -= 0.2;
+        action.accelerate -= 0.1;
     }
 
-    private void sterzaDX() {
+    private void sterzaSXAuto1() {
+        if (action.steering < 0) {
+            action.steering = 0;
+        }
+        action.steering = 0.25;
+        action.accelerate -= 0.1;
+    }
+
+    private void sterzaSXAuto2() {
+        if (action.steering < 0) {
+            action.steering = 0;
+        }
+        action.steering = 0.4;
+        action.accelerate -= 0.1;
+    }
+
+    private void sterzaDXManuale() {
         if (action.steering > 0) {
             action.steering = 0;
         }
-        action.steering -= 0.1;
+        action.steering += -0.1;
+        action.accelerate -= 0.2;
+    }
+
+    private void sterzaDXAuto1() {
+        if (action.steering > 0) {
+            action.steering = 0;
+        }
+        action.steering = -0.25;
+        action.accelerate -= 0.2;
+    }
+
+    private void sterzaDXAuto2() {
+        if (action.steering > 0) {
+            action.steering = 0;
+        }
+        action.steering = -0.3;
         action.accelerate -= 0.2;
     }
 
     private void retro() {
-        action.gear = -1;
-        action.clutch = 1;
+        if (action.gear >= 0) {
+            action.gear = -1;
+        } else {
+            action.gear = 1;
+        }
         if (action.steering > 0) {
             action.steering -= 0.1;
         } else if (action.steering < 0) {
@@ -479,10 +611,40 @@ public final class SimpleDriver extends Controller {
         action.accelerate = 0.4;
     }
 
-    private void setDefault(){
+    private void setDefault() {
         action.accelerate = 0;
         action.steering = 0;
         action.brake = 0;
     }
-    
-}
+
+    public void normalizerCSV(SensorModel sensors, File f) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new FileReader(f))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe")) {
+                    continue; // Skip header
+                }
+                
+            }
+        } catch (IOException e) { }
+            try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
+                for (int i = 0; i < trackPosList.size(); i++) {
+                    bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[6], -1, 200) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[8], -1, 200) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[9], -1, 200) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[10], -1, 200) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[12], -1, 200) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ) + "; ");
+                    bw.append(minMaxNormalizer(sensors.getSpeed(), 0, 260) + "; ");
+                    bw.append(classList.get(i) + "\n");
+                }
+            }
+        }
+
+        private static double minMaxNormalizer(double sensorValue, double min, double max) {
+            return (sensorValue - min) / (max - min);
+        }
+    }

@@ -28,7 +28,7 @@ public class CharReader extends JFrame {
             @Override
             public void keyTyped(KeyEvent e) {
                 char ch = e.getKeyChar();
-
+                
                 // Clear the text field
                 inputField.setText("");
                 sd.ch = ch;
