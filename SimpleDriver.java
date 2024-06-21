@@ -6,6 +6,9 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.lang.ModuleLayer.Controller;
+
+import javax.swing.Action;
 import javax.swing.SwingUtilities;
 import java.util.*;
 
@@ -420,6 +423,32 @@ public final class SimpleDriver extends Controller {
     }
 
     public void writeCSV(File file, SensorModel sensors) throws IOException {
+
+        int cls;
+
+            if(ch == 'w' && action.accelerate < 0.7)
+            cls = 1;
+            else if(ch == 'w')
+            cls = 2;
+            else if(ch == 's')
+            cls = 3;
+            else if(ch == 'a' && action.steering < 0.15) //sterzaSx poco
+            cls = 4;
+            else if(ch=='a' && action.steering < 0.25) //sterzaSX medio
+            cls = 5;
+            else if(ch=='a') //sterzaSX tanto
+            cls = 6;
+            else if(ch=='d' && action.steering > - 0.15)
+            cls = 7;
+            else if(ch=='d' && action.steering > - 0.25)
+            cls = 8;
+            else if(ch=='d')
+            cls = 9;
+            else if(ch == 'r')
+            cls = 10;
+
+
+
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
             bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
             bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200) + "; ");
@@ -431,14 +460,7 @@ public final class SimpleDriver extends Controller {
             bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200)+ "; ");
             bw.append(minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ) + "; ");
             bw.append(minMaxNormalizer(sensors.getSpeed(), 0, 260) + "; ");
-            bw.append((ch == 'w' ? String.valueOf(1)
-                    : ch == 's' ? String.valueOf(2)
-                            : ch == 'a' ? String.valueOf(3)
-                                    : ch == 'd' ? String.valueOf(4)
-                                            //                                            : ch == 'a' ? String.valueOf(5)
-                                            //                                                    : ch == 'd'? String.valueOf(6)
-                                            //                                                            : ch == 'w'? String.valueOf(7)
-                                            : String.valueOf(8)) + '\n');
+            bw.append(cls + '\n');
         }
     }
 
@@ -499,22 +521,31 @@ public final class SimpleDriver extends Controller {
                 acceleraAuto1();
             }
             case 2 -> {
-                frena();
+                acceleraAuto2();
             }
             case 3 -> {
-                sterzaSXAuto1();
+                frena();
             }
             case 4 -> {
-                sterzaDXAuto1();
+                sterzaSXAuto1();
             }
             case 5 -> {
                 sterzaSXAuto2();
             }
             case 6 -> {
-                sterzaDXAuto2();
+                sterzaSXAuto3();
             }
             case 7 -> {
-                acceleraAuto2();
+                sterzaDXAuto1();
+            }
+            case 8 ->{
+                sterzaDXAuto2();
+            }
+            case 9 ->{
+                sterzaDXAuto3();
+            }
+            case 10 -> {
+                retro();
             }
             default -> {
                 setDefault();
@@ -522,7 +553,7 @@ public final class SimpleDriver extends Controller {
         }
     }
 
-    private void acceleraManuale() {
+private void acceleraManuale() {
         action.steering = 0;
         action.accelerate += 0.3;
         action.brake = 0;
@@ -530,7 +561,7 @@ public final class SimpleDriver extends Controller {
 
     private void acceleraAuto1() {
         action.steering = 0;
-        action.accelerate = 1;
+        action.accelerate = 0.6;
         action.brake = 0;
     }
 
@@ -544,7 +575,6 @@ public final class SimpleDriver extends Controller {
         if (action.accelerate == 0) {
             action.brake += 0.2;
         }
-        action.brake = 1;
         action.steering = 0;
         action.accelerate -= 0.4;
     }
@@ -554,23 +584,31 @@ public final class SimpleDriver extends Controller {
             action.steering = 0;
         }
         action.steering += 0.1;
-        action.accelerate -= 0.1;
+        action.accelerate -= 0.2;
     }
 
     private void sterzaSXAuto1() {
         if (action.steering < 0) {
             action.steering = 0;
         }
-        action.steering = 0.25;
-        action.accelerate -= 0.1;
+        action.steering = 0.1;
+        action.accelerate = 0;
     }
 
     private void sterzaSXAuto2() {
         if (action.steering < 0) {
             action.steering = 0;
         }
+        action.steering = 0.2;
+        action.accelerate = 0;
+    }
+
+    private void sterzaSXAuto3() {
+        if (action.steering < 0) {
+            action.steering = 0;
+        }
         action.steering = 0.4;
-        action.accelerate -= 0.1;
+        action.accelerate = 0;
     }
 
     private void sterzaDXManuale() {
@@ -585,30 +623,24 @@ public final class SimpleDriver extends Controller {
         if (action.steering > 0) {
             action.steering = 0;
         }
-        action.steering = -0.25;
-        action.accelerate -= 0.2;
+        action.steering = -0.1;
+        action.accelerate = 0;
     }
 
     private void sterzaDXAuto2() {
         if (action.steering > 0) {
             action.steering = 0;
         }
-        action.steering = -0.3;
-        action.accelerate -= 0.2;
+        action.steering = -0.2;
+        action.accelerate = 0;
     }
 
-    private void retro() {
-        if (action.gear >= 0) {
-            action.gear = -1;
-        } else {
-            action.gear = 1;
-        }
+    private void sterzaDXAuto3() {
         if (action.steering > 0) {
-            action.steering -= 0.1;
-        } else if (action.steering < 0) {
-            action.steering += 0.1;
+            action.steering = 0;
         }
-        action.accelerate = 0.4;
+        action.steering = -0.4;
+        action.accelerate = 0;
     }
 
     private void setDefault() {
