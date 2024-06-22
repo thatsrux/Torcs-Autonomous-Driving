@@ -100,7 +100,7 @@ public final class SimpleDriver extends Controller {
         if (training) {
             this.f = new File("dataset.csv");
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-                bw.append("DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe\n");
+                bw.append("TrackPos; SensorSX3; SensorSX2; SensorSX1; SensorC; SensorDX1; SensorDX2; SensorDX3; Angle; Speed; Class\n");
             } catch (IOException ex) {
             }
             keyboardCarControl();
@@ -560,7 +560,7 @@ private void accelerateManual() {
         try (BufferedReader reader = new BufferedReader(new FileReader(f))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                if (line.startsWith("DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe")) {
+                if (line.startsWith("TrackPos; SensorSX3; SensorSX2; SensorSX1; SensorC; SensorDX1; SensorDX2; SensorDX3; Angle; Speed; Class")) {
                     continue; // Skip header
                 }
                 
