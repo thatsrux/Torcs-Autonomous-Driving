@@ -1,13 +1,10 @@
 package scr;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import javax.swing.SwingUtilities;
-import java.util.*;
 
 public final class SimpleDriver extends Controller {
 
@@ -58,39 +55,6 @@ public final class SimpleDriver extends Controller {
 
     // current clutch
     private double clutch = 0;
-    private List<Double> trackPosList = new ArrayList<>();
-    private List<Double> sensorSX1List = new ArrayList<>();
-    private List<Double> sensorSX2List = new ArrayList<>();
-    private List<Double> sensorSX3List = new ArrayList<>();
-    private List<Double> sensorCList = new ArrayList<>();
-    private List<Double> sensorDX1List = new ArrayList<>();
-    private List<Double> sensorDX2List = new ArrayList<>();
-    private List<Double> sensorDX3List = new ArrayList<>();
-    private List<Double> angleList = new ArrayList<>();
-    private List<Double> speedList = new ArrayList<>();
-    private List<Integer> classList = new ArrayList<>();
-
-    private double trackPosMean;
-    private double sensorSX1Mean;
-    private double sensorSX2Mean;
-    private double sensorSX3Mean;
-    private double sensorCMean;
-    private double sensorDX1Mean;
-    private double sensorDX2Mean;
-    private double sensorDX3Mean;
-    private double angleMean;
-    private double speedMean;
-
-    private double trackPosSTD;
-    private double sensorSX1STD;
-    private double sensorSX2STD;
-    private double sensorSX3STD;
-    private double sensorCSTD;
-    private double sensorDX1STD;
-    private double sensorDX2STD;
-    private double sensorDX3STD;
-    private double angleSTD;
-    private double speedSTD;
 
     public SimpleDriver(boolean training, boolean autoDrive) {
         action = new Action();
@@ -347,28 +311,28 @@ public final class SimpleDriver extends Controller {
 
         int cls;
 
-            if(ch == 'w' && action.accelerate < 0.7)
-                cls = 1;
-            else if(ch == 'w')
-                cls = 2;
-            else if(ch == 's')
+        if(ch == 'w' && action.accelerate < 0.7)
+            cls = 1;
+        else if(ch == 'w')
+            cls = 2;
+        else if(ch == 's')
             cls = 3;
-            else if(ch == 'a' && action.steering < 0.15) 
+        else if(ch == 'a' && action.steering < 0.15)
             cls = 4;
-            else if(ch=='a' && action.steering < 0.25) 
+        else if(ch=='a' && action.steering < 0.25)
             cls = 5;
-            else if(ch=='a') 
+        else if(ch=='a')
             cls = 6;
-            else if(ch=='d' && action.steering > - 0.15)
+        else if(ch=='d' && action.steering > - 0.15)
             cls = 7;
-            else if(ch=='d' && action.steering > - 0.25)
+        else if(ch=='d' && action.steering > - 0.25)
             cls = 8;
-            else if(ch=='d')
+        else if(ch=='d')
             cls = 9;
-            else if(ch == 'r')
+        else if(ch == 'r')
             cls = 10;
-            else
-                cls = -1;
+        else
+            cls = -1;
 
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
             bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
@@ -402,7 +366,6 @@ public final class SimpleDriver extends Controller {
         // predict the class
         int predictedClass = nn.findNearestNeighbor(dd).cls;
 
-        System.out.println(predictedClass);
         // call the function corresponding to the predicted class
         autoControl(predictedClass);
     }
@@ -445,21 +408,15 @@ public final class SimpleDriver extends Controller {
         }
     }
 
-private void accelerateManual() {
+    private void setDefault() {
+        action.accelerate = 0;
+        action.steering = 0;
+        action.brake = 0;
+    }
+
+    private void accelerateManual() {
         action.steering = 0;
         action.accelerate += 0.3;
-        action.brake = 0;
-    }
-
-    private void accelerateAuto1() {
-        action.steering = 0;
-        action.accelerate = 0.6;
-        action.brake = 0;
-    }
-
-    private void accelerateAuto2() {
-        action.steering = 0;
-        action.accelerate = 1;
         action.brake = 0;
     }
 
@@ -477,7 +434,39 @@ private void accelerateManual() {
             action.steering = 0;
         }
         action.steering += 0.1;
-        //action.accelerate -= 0.2;
+    }
+
+    private void turnDXManual() {
+        if (action.steering > 0) {
+            action.steering = 0;
+        }
+        action.steering += -0.1;
+    }
+
+    private void reverse() {
+        if (action.gear >= 0) {
+            action.gear = -1;
+        } else {
+            action.gear = 1;
+        }
+        if (action.steering > 0) {
+            action.steering -= 0.1;
+        } else if (action.steering < 0) {
+            action.steering += 0.1;
+        }
+        action.accelerate = 0.4;
+    }
+
+    private void accelerateAuto1() {
+        action.steering = 0;
+        action.accelerate = 0.6;
+        action.brake = 0;
+    }
+
+    private void accelerateAuto2() {
+        action.steering = 0;
+        action.accelerate = 1;
+        action.brake = 0;
     }
 
     private void turnSXAuto1() {
@@ -504,14 +493,6 @@ private void accelerateManual() {
         action.accelerate = 0;
     }
 
-    private void turnDXManual() {
-        if (action.steering > 0) {
-            action.steering = 0;
-        }
-        action.steering += -0.1;
-        //action.accelerate -= 0.2;
-    }
-
     private void turnDXAuto1() {
         if (action.steering > 0) {
             action.steering = 0;
@@ -536,54 +517,7 @@ private void accelerateManual() {
         action.accelerate = 0;
     }
 
-    private void reverse() {
-        if (action.gear >= 0) {
-            action.gear = -1;
-        } else {
-            action.gear = 1;
-        }
-        if (action.steering > 0) {
-            action.steering -= 0.1;
-        } else if (action.steering < 0) {
-            action.steering += 0.1;
-        }
-        action.accelerate = 0.4;
+    private static double minMaxNormalizer(double sensorValue, double min, double max) {
+        return (sensorValue - min) / (max - min);
     }
-
-    private void setDefault() {
-        action.accelerate = 0;
-        action.steering = 0;
-        action.brake = 0;
-    }
-
-    public void normalizerCSV(SensorModel sensors, File f) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new FileReader(f))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.startsWith("TrackPos; SensorSX3; SensorSX2; SensorSX1; SensorC; SensorDX1; SensorDX2; SensorDX3; Angle; Speed; Class")) {
-                    continue; // Skip header
-                }
-                
-            }
-        } catch (IOException e) { }
-            try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-                for (int i = 0; i < trackPosList.size(); i++) {
-                    bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[6], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[8], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[9], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[10], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[12], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getSpeed(), 0, 260) + "; ");
-                    bw.append(classList.get(i) + "\n");
-                }
-            }
-        }
-
-        private static double minMaxNormalizer(double sensorValue, double min, double max) {
-            return (sensorValue - min) / (max - min);
-        }
-    }
+}
