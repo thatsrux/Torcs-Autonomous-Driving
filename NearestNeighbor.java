@@ -19,7 +19,7 @@ public class NearestNeighbor {
             BufferedReader reader = new BufferedReader(new FileReader(filename));
             String line;
             while ((line = reader.readLine()) != null) {
-                if (line.startsWith("TrackPos; SensorSX3; SensorSX2; SensorSX1; SensorC; SensorDX1; SensorDX2; SensorDX3; Angle; Speed; Class\n")) {
+                if (line.startsWith("TrackPos; SensorSX3; SensorSX2; SensorSX1; SensorC; SensorDX1; SensorDX2; SensorDX3; Angle; Speed; Class")) {
                     continue; // Skip header
                 }
                 String[] parts = line.split(";");
