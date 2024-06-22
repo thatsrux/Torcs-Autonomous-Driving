@@ -14,8 +14,7 @@ public final class SimpleDriver extends Controller {
     public Action action;
     public char ch;
     private File f;
-    //private NearestNeighbor knn;
-    private NearestNeighbor2 nn;
+    private NearestNeighbor nn;
     private String prototypes_filename;
     private boolean auto;
     private boolean addestramento;
@@ -112,8 +111,7 @@ public final class SimpleDriver extends Controller {
 
         if (guidaAutonoma) {
             prototypes_filename = "dataset.csv";
-            //knn = new NearestNeighbor(prototypes_filename);
-            nn = new NearestNeighbor2();
+            nn = new NearestNeighbor();
             nn.readPointsFromCSV(prototypes_filename);
         }
     }
@@ -462,22 +460,6 @@ public final class SimpleDriver extends Controller {
     }
 
     public void predictControl(SensorModel sensors) {
-        //valore di k per il K-NN. Se voglio usare NN, allora k=1 altrimenti k= (es) 5
-        //int k = 3;
-/*
-        DrivingData dd = new DrivingData(
-                (sensors.getTrackPosition() - trackPosMean) / trackPosSTD,
-                (sensors.getTrackEdgeSensors()[3] - sensorSX3Mean) / sensorSX3STD, //SX3
-                (sensors.getTrackEdgeSensors()[6] - sensorSX2Mean) / sensorSX2STD, //SX2
-                (sensors.getTrackEdgeSensors()[8] - sensorSX1Mean) / sensorSX1STD, //SX1
-                (sensors.getTrackEdgeSensors()[9] - sensorCMean) / sensorCSTD,//CC
-                (sensors.getTrackEdgeSensors()[10] - sensorDX1Mean) / sensorDX1STD, //DX1
-                (sensors.getTrackEdgeSensors()[12] - sensorDX2Mean) / sensorDX2STD,//DX2
-                (sensors.getTrackEdgeSensors()[15] - sensorDX3Mean) / sensorDX3STD, //DX3
-                (sensors.getAngleToTrackAxis() - angleMean) / angleSTD,
-                (sensors.getSpeed() - speedMean) / speedSTD
-        );*/
-
         DrivingData dd = new DrivingData(
                 minMaxNormalizer(sensors.getTrackPosition(), -2 , 2),
                 minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200),
@@ -490,26 +472,10 @@ public final class SimpleDriver extends Controller {
                 minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ),
                 minMaxNormalizer(sensors.getSpeed(), 0, 260)      
         );
-/*
-        DrivingData dd = new DrivingData(
-                sensors.getTrackPosition(),
-                sensors.getTrackEdgeSensors()[3], //SX3
-                sensors.getTrackEdgeSensors()[6], //SX2
-                sensors.getTrackEdgeSensors()[8], //SX1
-                sensors.getTrackEdgeSensors()[9],//CC
-                sensors.getTrackEdgeSensors()[10], //DX1
-                sensors.getTrackEdgeSensors()[12],//DX2
-                sensors.getTrackEdgeSensors()[15], //DX3
-                sensors.getAngleToTrackAxis(),
-                sensors.getSpeed()
-        );*/
-
-        //int predictedClass = knn.classify(dd, k);
         int predictedClass = nn.findNearestNeighbor(dd).cls;
 
         System.out.println(predictedClass);
         autoControl(predictedClass);
-
     }
 
     private void autoControl(int cls) {
