@@ -9,63 +9,61 @@ import java.util.List;
 public class NearestNeighbor {
 
     private final List<DrivingData> trainingData;
-    private KDTree kdtree;
-    private final int[] classCounts; // VERIFICA NEI COSTRUTTORI CHE QUESTO SIA CONFORME CON QUELLO CHE STAI IPOTIZZANDO!
-    private final String firstLineOfTheFile; // VERIFICA  NEI COSTRUTTORI CHE QUESTO SIA CONFORME CON QUELLO CHE STAI IPOTIZZANDO!
 
-    public NearestNeighbor(String filename) {
+    public NearestNeighbor() {
         this.trainingData = new ArrayList<>();
-        this.kdtree = null;
-        this.classCounts = new int[10]; // Assuming classes are labeled 0-9
-        this.firstLineOfTheFile = "DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe";
-        this.readPointsFromCSV(filename);
     }
 
-    private void readPointsFromCSV(String filename) {
+    public void readPointsFromCSV(String filename) {
         try {
             BufferedReader reader = new BufferedReader(new FileReader(filename));
             String line;
             while ((line = reader.readLine()) != null) {
-                if (line.startsWith(firstLineOfTheFile)) {
+                if (line.startsWith("TrackPos; SensorSX3; SensorSX2; SensorSX1; SensorC; SensorDX1; SensorDX2; SensorDX3; Angle; Speed; Class")) {
                     continue; // Skip header
                 }
-                // Aggiungo il campione richiamando il costruttore che prende come input la stringa letta
-                trainingData.add(new DrivingData(line));
+                String[] parts = line.split(";");
+                double trackPos = Double.parseDouble(parts[0].trim());
+                double sensorSX1 = Double.parseDouble(parts[1].trim());
+                double sensorSX2 = Double.parseDouble(parts[2].trim());
+                double sensorSX3 = Double.parseDouble(parts[3].trim());
+                double sensorC = Double.parseDouble(parts[4].trim());
+                double sensorDX1 = Double.parseDouble(parts[5].trim());
+                double sensorDX2 = Double.parseDouble(parts[6].trim());
+                double sensorDX3 = Double.parseDouble(parts[7].trim());
+                double angle = Double.parseDouble(parts[8].trim());
+                double speed = Double.parseDouble(parts[9].trim());
+                int cls = Integer.parseInt(parts[10].trim());
+                trainingData.add(new DrivingData(trackPos, sensorSX1, sensorSX2, sensorSX3, sensorC, sensorDX1, sensorDX2, sensorDX3, angle, speed, cls));
             }
             reader.close();
-        } catch (IOException e) {}
-        this.kdtree = new KDTree(trainingData); // Inizializza il KDTree utilizzando i punti letti
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
-    public List<DrivingData> findKNearestNeighbors(DrivingData testPoint, int k) {
-        return kdtree.kNearestNeighbors(testPoint, k);
-    }
-
-    public int classify(DrivingData testPoint, int k) {
-        List<DrivingData> kNearestNeighbors = findKNearestNeighbors(testPoint, k);
-
-        // Count the occurrences of each class in the k nearest neighbors
-        for (DrivingData neighbor : kNearestNeighbors) {
-            classCounts[neighbor.cls]++;
+    public DrivingData findNearestNeighbor(DrivingData testPoint) {
+        if (trainingData.isEmpty()) {
+            return new DrivingData(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); // Nessun dato di allenamento disponibile, restituisci un punto vuoto
         }
 
-        // Find the class with the maximum count
-        int maxCount = -1;
-        int predictedClass = -1;
-        for (int i = 0; i < classCounts.length; i++) {
-            if (classCounts[i] > maxCount) {
-                maxCount = classCounts[i];
-                predictedClass = i;
+        DrivingData nearestNeighbor = trainingData.get(0); // Imposta il primo punto come punto più vicino iniziale
+        double minDistance = testPoint.distance(nearestNeighbor); // Calcola la distanza dal primo punto
+
+        // Cerca il punto più vicino
+        for (DrivingData point : trainingData) {
+            double distance = testPoint.distance(point);
+            
+            if (distance < minDistance) {
+                minDistance = distance;
+                nearestNeighbor = point;
             }
         }
 
-        return predictedClass;
+        return nearestNeighbor;
     }
 
     public List<DrivingData> getTrainingData() {
         return trainingData;
     }
-
 }
-
-

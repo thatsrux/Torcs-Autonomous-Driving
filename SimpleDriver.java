@@ -1,25 +1,20 @@
 package scr;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import javax.swing.SwingUtilities;
-import java.util.*;
 
 public final class SimpleDriver extends Controller {
 
     public Action action;
     public char ch;
     private File f;
-    //private NearestNeighbor knn;
-    private NearestNeighbor2 nn;
+    private NearestNeighbor nn;
     private String prototypes_filename;
-    private boolean auto;
-    private boolean addestramento;
-    private boolean guidaAutonoma;
+    private boolean training;
+    private boolean autoDrive;
 
     /* Gear Changing Constants */
     final int[] gearUp = {8000, 8500, 9000, 9500, 10000, 0};
@@ -60,60 +55,25 @@ public final class SimpleDriver extends Controller {
 
     // current clutch
     private double clutch = 0;
-    private List<Double> trackPosList = new ArrayList<>();
-    private List<Double> sensorSX1List = new ArrayList<>();
-    private List<Double> sensorSX2List = new ArrayList<>();
-    private List<Double> sensorSX3List = new ArrayList<>();
-    private List<Double> sensorCList = new ArrayList<>();
-    private List<Double> sensorDX1List = new ArrayList<>();
-    private List<Double> sensorDX2List = new ArrayList<>();
-    private List<Double> sensorDX3List = new ArrayList<>();
-    private List<Double> angleList = new ArrayList<>();
-    private List<Double> speedList = new ArrayList<>();
-    private List<Integer> classList = new ArrayList<>();
 
-    private double trackPosMean;
-    private double sensorSX1Mean;
-    private double sensorSX2Mean;
-    private double sensorSX3Mean;
-    private double sensorCMean;
-    private double sensorDX1Mean;
-    private double sensorDX2Mean;
-    private double sensorDX3Mean;
-    private double angleMean;
-    private double speedMean;
-
-    private double trackPosSTD;
-    private double sensorSX1STD;
-    private double sensorSX2STD;
-    private double sensorSX3STD;
-    private double sensorCSTD;
-    private double sensorDX1STD;
-    private double sensorDX2STD;
-    private double sensorDX3STD;
-    private double angleSTD;
-    private double speedSTD;
-
-    public SimpleDriver(boolean auto, boolean addestramento, boolean guidaAutonoma) {
+    public SimpleDriver(boolean training, boolean autoDrive) {
         action = new Action();
-        this.auto = auto;
-        this.addestramento = addestramento;
-        this.guidaAutonoma = guidaAutonoma;
+        this.training = training;
+        this.autoDrive = autoDrive;
 
-        if (addestramento) {
+        if (training) {
             this.f = new File("dataset.csv");
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-                bw.append("DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe\n");
+                bw.append("TrackPos; SensorSX3; SensorSX2; SensorSX1; SensorC; SensorDX1; SensorDX2; SensorDX3; Angle; Speed; Class\n");
             } catch (IOException ex) {
             }
             keyboardCarControl();
             SwingUtilities.invokeLater(() -> new CharReader(this));
         }
 
-        if (guidaAutonoma) {
+        if (autoDrive) {
             prototypes_filename = "dataset.csv";
-            //knn = new NearestNeighbor(prototypes_filename);
-            nn = new NearestNeighbor2();
+            nn = new NearestNeighbor();
             nn.readPointsFromCSV(prototypes_filename);
         }
     }
@@ -205,87 +165,13 @@ public final class SimpleDriver extends Controller {
             // target speed and current one
             return (double) (2 / (1 + Math.exp(sensors.getSpeed() - targetSpeed)) - 1);
         } else {
-            return (double) 0.3; // when out of track returns a moderate acceleration command
+            return (double) 0.3; // when out of track returns a moderate acceleratetion command
         }
     }
 
     @Override
     public Action control(SensorModel sensors) {
-
-        if (auto) {
-            // check if car is currently stuck
-            if (Math.abs(sensors.getAngleToTrackAxis()) > stuckAngle) {
-                // update stuck counter
-                stuck++;
-            } else {
-                // if not stuck reset stuck counter
-                stuck = 0;
-            }
-
-            // after car is stuck for a while apply recovering policy
-            if (stuck > stuckTime) {
-                /*
-			 * set gear and sterring command assuming car is pointing in a direction out of
-			 * track
-                 */
-
-                // to bring car parallel to track axis
-                double steer = (double) (-sensors.getAngleToTrackAxis() / steerLock);
-                int gear = -1; // gear R
-
-                // if car is pointing in the correct direction revert gear and steer
-                if (sensors.getAngleToTrackAxis() * sensors.getTrackPosition() > 0) {
-                    gear = 1;
-                    steer = -steer;
-                }
-                clutch = clutching(sensors, clutch);
-                // build a CarControl variable and return it
-
-                action.gear = gear;
-                action.steering = steer;
-                action.accelerate = 1.0;
-                action.brake = 0;
-                action.clutch = clutch;
-
-            } else // car is not stuck
-            {
-                // compute accel/brake command
-                double accel_and_brake = getAccel(sensors);
-                // compute gear
-                int gear = getGear(sensors);
-                // compute steering
-                double steer = getSteer(sensors);
-
-                // normalize steering
-                if (steer < -1) {
-                    steer = -1;
-                }
-                if (steer > 1) {
-                    steer = 1;
-                }
-
-                // set accel and brake from the joint accel/brake command
-                double accel, brake;
-                if (accel_and_brake > 0) {
-                    accel = accel_and_brake;
-                    brake = 0;
-                } else {
-                    accel = 0;
-                    // apply ABS to brake
-                    brake = filterABS(sensors, -accel_and_brake);
-                }
-
-                clutch = clutching(sensors, clutch);
-
-                // build a CarControl variable and return it
-                action.gear = gear;
-                action.steering = steer;
-                action.accelerate = accel;
-                action.brake = brake;
-                action.clutch = clutch;
-            }
-        }
-
+        // automatic gear change
         if (action.gear >= 0) {
             action.gear = getGear(sensors);
         }
@@ -293,14 +179,16 @@ public final class SimpleDriver extends Controller {
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
 
-        if (addestramento) {
+        // if in training mode, call the function to write on the dataset
+        if (training) {
             try {
                 writeCSV(f, sensors);
             } catch (IOException ex) {
             }
         }
 
-        if (guidaAutonoma) {
+        // if in autoDrive mode, call the function to predict the vehicle controls
+        if (autoDrive) {
             predictControl(sensors);
         }
         
@@ -399,19 +287,19 @@ public final class SimpleDriver extends Controller {
     public void keyboardCarControl() {
         switch (ch) {
             case 'w' -> {
-                acceleraManuale();
+                accelerateManual();
             }
             case 's' -> {
-                frena();
+                brake();
             }
             case 'a' -> {
-                sterzaSXManuale();
+                turnSXManual();
             }
             case 'd' -> {
-                sterzaDXManuale();
+                turnDXManual();
             }
             case 'r' -> {
-                retro();
+                reverse();
             }
             default -> {
                 setDefault();
@@ -423,28 +311,28 @@ public final class SimpleDriver extends Controller {
 
         int cls;
 
-            if(ch == 'w' && action.accelerate < 0.7)
-                cls = 1;
-            else if(ch == 'w')
-                cls = 2;
-            else if(ch == 's')
+        if(ch == 'w' && action.accelerate < 0.7)
+            cls = 1;
+        else if(ch == 'w')
+            cls = 2;
+        else if(ch == 's')
             cls = 3;
-            else if(ch == 'a' && action.steering < 0.15) 
+        else if(ch == 'a' && action.steering < 0.15)
             cls = 4;
-            else if(ch=='a' && action.steering < 0.25) 
+        else if(ch=='a' && action.steering < 0.25)
             cls = 5;
-            else if(ch=='a') 
+        else if(ch=='a')
             cls = 6;
-            else if(ch=='d' && action.steering > - 0.15)
+        else if(ch=='d' && action.steering > - 0.15)
             cls = 7;
-            else if(ch=='d' && action.steering > - 0.25)
+        else if(ch=='d' && action.steering > - 0.25)
             cls = 8;
-            else if(ch=='d')
+        else if(ch=='d')
             cls = 9;
-            else if(ch == 'r')
+        else if(ch == 'r')
             cls = 10;
-            else
-                cls = -1;
+        else
+            cls = -1;
 
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
             bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
@@ -462,22 +350,7 @@ public final class SimpleDriver extends Controller {
     }
 
     public void predictControl(SensorModel sensors) {
-        //valore di k per il K-NN. Se voglio usare NN, allora k=1 altrimenti k= (es) 5
-        //int k = 3;
-/*
-        DrivingData dd = new DrivingData(
-                (sensors.getTrackPosition() - trackPosMean) / trackPosSTD,
-                (sensors.getTrackEdgeSensors()[3] - sensorSX3Mean) / sensorSX3STD, //SX3
-                (sensors.getTrackEdgeSensors()[6] - sensorSX2Mean) / sensorSX2STD, //SX2
-                (sensors.getTrackEdgeSensors()[8] - sensorSX1Mean) / sensorSX1STD, //SX1
-                (sensors.getTrackEdgeSensors()[9] - sensorCMean) / sensorCSTD,//CC
-                (sensors.getTrackEdgeSensors()[10] - sensorDX1Mean) / sensorDX1STD, //DX1
-                (sensors.getTrackEdgeSensors()[12] - sensorDX2Mean) / sensorDX2STD,//DX2
-                (sensors.getTrackEdgeSensors()[15] - sensorDX3Mean) / sensorDX3STD, //DX3
-                (sensors.getAngleToTrackAxis() - angleMean) / angleSTD,
-                (sensors.getSpeed() - speedMean) / speedSTD
-        );*/
-
+        // make a new instance of DrivingData with the normalized data from the sensors
         DrivingData dd = new DrivingData(
                 minMaxNormalizer(sensors.getTrackPosition(), -2 , 2),
                 minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200),
@@ -490,59 +363,44 @@ public final class SimpleDriver extends Controller {
                 minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ),
                 minMaxNormalizer(sensors.getSpeed(), 0, 260)      
         );
-/*
-        DrivingData dd = new DrivingData(
-                sensors.getTrackPosition(),
-                sensors.getTrackEdgeSensors()[3], //SX3
-                sensors.getTrackEdgeSensors()[6], //SX2
-                sensors.getTrackEdgeSensors()[8], //SX1
-                sensors.getTrackEdgeSensors()[9],//CC
-                sensors.getTrackEdgeSensors()[10], //DX1
-                sensors.getTrackEdgeSensors()[12],//DX2
-                sensors.getTrackEdgeSensors()[15], //DX3
-                sensors.getAngleToTrackAxis(),
-                sensors.getSpeed()
-        );*/
-
-        //int predictedClass = knn.classify(dd, k);
+        // predict the class
         int predictedClass = nn.findNearestNeighbor(dd).cls;
 
-        System.out.println(predictedClass);
+        // call the function corresponding to the predicted class
         autoControl(predictedClass);
-
     }
 
     private void autoControl(int cls) {
         switch (cls) {
             case 1 -> {
-                acceleraAuto1();
+                accelerateAuto1();
             }
             case 2 -> {
-                acceleraAuto2();
+                accelerateAuto2();
             }
             case 3 -> {
-                frena();
+                brake();
             }
             case 4 -> {
-                sterzaSXAuto1();
+                turnSXAuto1();
             }
             case 5 -> {
-                sterzaSXAuto2();
+                turnSXAuto2();
             }
             case 6 -> {
-                sterzaSXAuto3();
+                turnSXAuto3();
             }
             case 7 -> {
-                sterzaDXAuto1();
+                turnDXAuto1();
             }
             case 8 ->{
-                sterzaDXAuto2();
+                turnDXAuto2();
             }
             case 9 ->{
-                sterzaDXAuto3();
+                turnDXAuto3();
             }
             case 10 -> {
-                retro();
+                reverse();
             }
             default -> {
                 setDefault();
@@ -550,25 +408,19 @@ public final class SimpleDriver extends Controller {
         }
     }
 
-private void acceleraManuale() {
+    private void setDefault() {
+        action.accelerate = 0;
+        action.steering = 0;
+        action.brake = 0;
+    }
+
+    private void accelerateManual() {
         action.steering = 0;
         action.accelerate += 0.3;
         action.brake = 0;
     }
 
-    private void acceleraAuto1() {
-        action.steering = 0;
-        action.accelerate = 0.6;
-        action.brake = 0;
-    }
-
-    private void acceleraAuto2() {
-        action.steering = 0;
-        action.accelerate = 1;
-        action.brake = 0;
-    }
-
-    private void frena() {
+    private void brake() {
         if (action.accelerate == 0) {
             action.brake += 0.2;
         }
@@ -577,71 +429,21 @@ private void acceleraManuale() {
         action.accelerate -= 0.4;
     }
 
-    private void sterzaSXManuale() {
+    private void turnSXManual() {
         if (action.steering < 0) {
             action.steering = 0;
         }
         action.steering += 0.1;
-        //action.accelerate -= 0.2;
     }
 
-    private void sterzaSXAuto1() {
-        if (action.steering < 0) {
-            action.steering = 0;
-        }
-        action.steering = 0.1;
-        action.accelerate = 1.0;
-    }
-
-    private void sterzaSXAuto2() {
-        if (action.steering < 0) {
-            action.steering = 0;
-        }
-        action.steering = 0.2;
-        action.accelerate = 0.7;
-    }
-
-    private void sterzaSXAuto3() {
-        if (action.steering < 0) {
-            action.steering = 0;
-        }
-        action.steering = 0.3;
-        action.accelerate = 0;
-    }
-
-    private void sterzaDXManuale() {
+    private void turnDXManual() {
         if (action.steering > 0) {
             action.steering = 0;
         }
         action.steering += -0.1;
-        //action.accelerate -= 0.2;
     }
 
-    private void sterzaDXAuto1() {
-        if (action.steering > 0) {
-            action.steering = 0;
-        }
-        action.steering = -0.1;
-        action.accelerate = 1.0;
-    }
-
-    private void sterzaDXAuto2() {
-        if (action.steering > 0) {
-            action.steering = 0;
-        }
-        action.steering = -0.2;
-        action.accelerate = 0.7;
-    }
-
-    private void sterzaDXAuto3() {
-        if (action.steering > 0) {
-            action.steering = 0;
-        }
-        action.steering = -0.3;
-        action.accelerate = 0;
-    }
-
-    private void retro() {
+    private void reverse() {
         if (action.gear >= 0) {
             action.gear = -1;
         } else {
@@ -655,40 +457,67 @@ private void acceleraManuale() {
         action.accelerate = 0.4;
     }
 
-    private void setDefault() {
-        action.accelerate = 0;
+    private void accelerateAuto1() {
         action.steering = 0;
+        action.accelerate = 0.6;
         action.brake = 0;
     }
 
-    public void normalizerCSV(SensorModel sensors, File f) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new FileReader(f))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.startsWith("DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe")) {
-                    continue; // Skip header
-                }
-                
-            }
-        } catch (IOException e) { }
-            try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
-                for (int i = 0; i < trackPosList.size(); i++) {
-                    bw.append(minMaxNormalizer(sensors.getTrackPosition(), -2 , 2) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[6], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[8], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[9], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[10], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[12], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ) + "; ");
-                    bw.append(minMaxNormalizer(sensors.getSpeed(), 0, 260) + "; ");
-                    bw.append(classList.get(i) + "\n");
-                }
-            }
-        }
-
-        private static double minMaxNormalizer(double sensorValue, double min, double max) {
-            return (sensorValue - min) / (max - min);
-        }
+    private void accelerateAuto2() {
+        action.steering = 0;
+        action.accelerate = 1;
+        action.brake = 0;
     }
+
+    private void turnSXAuto1() {
+        if (action.steering < 0) {
+            action.steering = 0;
+        }
+        action.steering = 0.1;
+        action.accelerate = 1.0;
+    }
+
+    private void turnSXAuto2() {
+        if (action.steering < 0) {
+            action.steering = 0;
+        }
+        action.steering = 0.2;
+        action.accelerate = 0.7;
+    }
+
+    private void turnSXAuto3() {
+        if (action.steering < 0) {
+            action.steering = 0;
+        }
+        action.steering = 0.3;
+        action.accelerate = 0;
+    }
+
+    private void turnDXAuto1() {
+        if (action.steering > 0) {
+            action.steering = 0;
+        }
+        action.steering = -0.1;
+        action.accelerate = 1.0;
+    }
+
+    private void turnDXAuto2() {
+        if (action.steering > 0) {
+            action.steering = 0;
+        }
+        action.steering = -0.2;
+        action.accelerate = 0.7;
+    }
+
+    private void turnDXAuto3() {
+        if (action.steering > 0) {
+            action.steering = 0;
+        }
+        action.steering = -0.3;
+        action.accelerate = 0;
+    }
+
+    private static double minMaxNormalizer(double sensorValue, double min, double max) {
+        return (sensorValue - min) / (max - min);
+    }
+}
