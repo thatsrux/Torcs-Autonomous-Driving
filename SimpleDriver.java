@@ -15,6 +15,7 @@ public final class SimpleDriver extends Controller {
     private String prototypes_filename;
     private boolean training;
     private boolean autoDrive;
+    private boolean readData = false;
 
     /* Gear Changing Constants */
     final int[] gearUp = {8000, 8500, 9000, 9500, 10000, 0};
@@ -101,13 +102,13 @@ public final class SimpleDriver extends Controller {
         if (gear < 6 && rpm >= gearUp[gear - 1]) {
             return gear + 1;
         } else // check if the RPM value of car is lower than the one suggested
-        // to shift down the gear from the current one
-        if (gear > 1 && rpm <= gearDown[gear - 1]) {
-            return gear - 1;
-        } else // otherwhise keep current gear
-        {
-            return gear;
-        }
+            // to shift down the gear from the current one
+            if (gear > 1 && rpm <= gearDown[gear - 1]) {
+                return gear - 1;
+            } else // otherwhise keep current gear
+            {
+                return gear;
+            }
     }
 
     public double getSteer(SensorModel sensors) {
@@ -182,7 +183,8 @@ public final class SimpleDriver extends Controller {
         // if in training mode, call the function to write on the dataset
         if (training) {
             try {
-                writeCSV(f, sensors);
+                if(readData)
+                    writeCSV(f, sensors);
             } catch (IOException ex) {
             }
         }
@@ -191,7 +193,7 @@ public final class SimpleDriver extends Controller {
         if (autoDrive) {
             predictControl(sensors);
         }
-        
+
         return action;
     }
 
@@ -268,8 +270,8 @@ public final class SimpleDriver extends Controller {
         double[] angles = new double[19];
 
         /*
-		 * set angles as
-		 * {-90,-75,-60,-45,-30,-20,-15,-10,-5,0,5,10,15,20,30,45,60,75,90}
+         * set angles as
+         * {-90,-75,-60,-45,-30,-20,-15,-10,-5,0,5,10,15,20,30,45,60,75,90}
          */
         for (int i = 0; i < 5; i++) {
             angles[i] = -90 + i * 15;
@@ -285,6 +287,7 @@ public final class SimpleDriver extends Controller {
     }
 
     public void keyboardCarControl() {
+
         switch (ch) {
             case 'w' -> {
                 accelerateManual();
@@ -300,6 +303,9 @@ public final class SimpleDriver extends Controller {
             }
             case 'r' -> {
                 reverse();
+            }
+            case 'z' -> {
+                readData = !readData;
             }
             default -> {
                 setDefault();
@@ -361,7 +367,7 @@ public final class SimpleDriver extends Controller {
                 minMaxNormalizer(sensors.getTrackEdgeSensors()[12], -1, 200),
                 minMaxNormalizer(sensors.getTrackEdgeSensors()[15], -1, 200),
                 minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ),
-                minMaxNormalizer(sensors.getSpeed(), 0, 260)      
+                minMaxNormalizer(sensors.getSpeed(), 0, 260)
         );
         // predict the class
         int predictedClass = nn.findNearestNeighbor(dd).cls;
