@@ -22,7 +22,7 @@ public final class SimpleDriver extends Controller {
     private boolean guidaAutonoma;
 
     /* Gear Changing Constants */
-    final int[] gearUp = {5000, 6000, 6000, 6500, 7000, 0};
+    final int[] gearUp = {8000, 8500, 9000, 9500, 10000, 0};
     final int[] gearDown = {0, 2500, 3000, 3000, 3500, 3500};
 
     /* Stuck constants */
@@ -37,19 +37,19 @@ public final class SimpleDriver extends Controller {
 
     /* Steering constants */
     final double steerLock = (double) 0.785398;
-    final double steerSensitivityOffset = (double) 80.0;
-    final double wheelSensitivityCoeff = 1;
+    final double steerSensitivityOffset = (double) 100.0;
+    final double wheelSensitivityCoeff = 1.5;
 
     /* ABS Filter Constants */
     final double wheelRadius[] = {(double) 0.3179, (double) 0.3179, (double) 0.3276, (double) 0.3276};
-    final double absSlip = (double) 2.0;
-    final double absRange = (double) 3.0;
-    final double absMinSpeed = (double) 3.0;
+    final double absSlip = (double) 1.5;
+    final double absRange = (double) 2.5;
+    final double absMinSpeed = (double) 5.0;
 
     /* Clutching Constants */
-    final double clutchMax = (double) 0.5;
-    final double clutchDelta = (double) 0.05;
-    //final double clutchRange = (double) 0.82;
+    final double clutchMax = (double) 0.4;
+    final double clutchDelta = (double) 0.04;
+    final double clutchRange = (double) 0.85;
     final double clutchDeltaTime = (double) 0.02;
     final double clutchDeltaRaced = 10;
     final double clutchDec = (double) 0.01;
@@ -399,16 +399,16 @@ public final class SimpleDriver extends Controller {
     public void keyboardCarControl() {
         switch (ch) {
             case 'w' -> {
-                acceleraAuto1();
+                acceleraManuale();
             }
             case 's' -> {
                 frena();
             }
             case 'a' -> {
-                sterzaSXAuto1();
+                sterzaSXManuale();
             }
             case 'd' -> {
-                sterzaDXAuto1();
+                sterzaDXManuale();
             }
             case 'r' -> {
                 retro();
@@ -429,11 +429,11 @@ public final class SimpleDriver extends Controller {
                 cls = 2;
             else if(ch == 's')
             cls = 3;
-            else if(ch == 'a' && action.steering < 0.15) //sterzaSx poco
+            else if(ch == 'a' && action.steering < 0.15) 
             cls = 4;
-            else if(ch=='a' && action.steering < 0.25) //sterzaSX medio
+            else if(ch=='a' && action.steering < 0.25) 
             cls = 5;
-            else if(ch=='a') //sterzaSX tanto
+            else if(ch=='a') 
             cls = 6;
             else if(ch=='d' && action.steering > - 0.15)
             cls = 7;
@@ -463,7 +463,7 @@ public final class SimpleDriver extends Controller {
 
     public void predictControl(SensorModel sensors) {
         //valore di k per il K-NN. Se voglio usare NN, allora k=1 altrimenti k= (es) 5
-        //int k = 1;
+        //int k = 3;
 /*
         DrivingData dd = new DrivingData(
                 (sensors.getTrackPosition() - trackPosMean) / trackPosSTD,
@@ -572,6 +572,7 @@ private void acceleraManuale() {
         if (action.accelerate == 0) {
             action.brake += 0.2;
         }
+        action.brake = 1;
         action.steering = 0;
         action.accelerate -= 0.4;
     }
@@ -581,7 +582,7 @@ private void acceleraManuale() {
             action.steering = 0;
         }
         action.steering += 0.1;
-        action.accelerate -= 0.2;
+        //action.accelerate -= 0.2;
     }
 
     private void sterzaSXAuto1() {
@@ -589,7 +590,7 @@ private void acceleraManuale() {
             action.steering = 0;
         }
         action.steering = 0.1;
-        action.accelerate = 0;
+        action.accelerate = 1.0;
     }
 
     private void sterzaSXAuto2() {
@@ -597,14 +598,14 @@ private void acceleraManuale() {
             action.steering = 0;
         }
         action.steering = 0.2;
-        action.accelerate = 0;
+        action.accelerate = 0.7;
     }
 
     private void sterzaSXAuto3() {
         if (action.steering < 0) {
             action.steering = 0;
         }
-        action.steering = 0.4;
+        action.steering = 0.3;
         action.accelerate = 0;
     }
 
@@ -613,7 +614,7 @@ private void acceleraManuale() {
             action.steering = 0;
         }
         action.steering += -0.1;
-        action.accelerate -= 0.2;
+        //action.accelerate -= 0.2;
     }
 
     private void sterzaDXAuto1() {
@@ -621,7 +622,7 @@ private void acceleraManuale() {
             action.steering = 0;
         }
         action.steering = -0.1;
-        action.accelerate = 0;
+        action.accelerate = 1.0;
     }
 
     private void sterzaDXAuto2() {
@@ -629,14 +630,14 @@ private void acceleraManuale() {
             action.steering = 0;
         }
         action.steering = -0.2;
-        action.accelerate = 0;
+        action.accelerate = 0.7;
     }
 
     private void sterzaDXAuto3() {
         if (action.steering > 0) {
             action.steering = 0;
         }
-        action.steering = -0.4;
+        action.steering = -0.3;
         action.accelerate = 0;
     }
 
