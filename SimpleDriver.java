@@ -16,7 +16,6 @@ public final class SimpleDriver extends Controller {
     private File f;
     private NearestNeighbor nn;
     private String prototypes_filename;
-    private boolean auto;
     private boolean addestramento;
     private boolean guidaAutonoma;
 
@@ -93,9 +92,8 @@ public final class SimpleDriver extends Controller {
     private double angleSTD;
     private double speedSTD;
 
-    public SimpleDriver(boolean auto, boolean addestramento, boolean guidaAutonoma) {
+    public SimpleDriver(boolean addestramento, boolean guidaAutonoma) {
         action = new Action();
-        this.auto = auto;
         this.addestramento = addestramento;
         this.guidaAutonoma = guidaAutonoma;
 
@@ -209,81 +207,6 @@ public final class SimpleDriver extends Controller {
 
     @Override
     public Action control(SensorModel sensors) {
-
-        if (auto) {
-            // check if car is currently stuck
-            if (Math.abs(sensors.getAngleToTrackAxis()) > stuckAngle) {
-                // update stuck counter
-                stuck++;
-            } else {
-                // if not stuck reset stuck counter
-                stuck = 0;
-            }
-
-            // after car is stuck for a while apply recovering policy
-            if (stuck > stuckTime) {
-                /*
-			 * set gear and sterring command assuming car is pointing in a direction out of
-			 * track
-                 */
-
-                // to bring car parallel to track axis
-                double steer = (double) (-sensors.getAngleToTrackAxis() / steerLock);
-                int gear = -1; // gear R
-
-                // if car is pointing in the correct direction revert gear and steer
-                if (sensors.getAngleToTrackAxis() * sensors.getTrackPosition() > 0) {
-                    gear = 1;
-                    steer = -steer;
-                }
-                clutch = clutching(sensors, clutch);
-                // build a CarControl variable and return it
-
-                action.gear = gear;
-                action.steering = steer;
-                action.accelerate = 1.0;
-                action.brake = 0;
-                action.clutch = clutch;
-
-            } else // car is not stuck
-            {
-                // compute accel/brake command
-                double accel_and_brake = getAccel(sensors);
-                // compute gear
-                int gear = getGear(sensors);
-                // compute steering
-                double steer = getSteer(sensors);
-
-                // normalize steering
-                if (steer < -1) {
-                    steer = -1;
-                }
-                if (steer > 1) {
-                    steer = 1;
-                }
-
-                // set accel and brake from the joint accel/brake command
-                double accel, brake;
-                if (accel_and_brake > 0) {
-                    accel = accel_and_brake;
-                    brake = 0;
-                } else {
-                    accel = 0;
-                    // apply ABS to brake
-                    brake = filterABS(sensors, -accel_and_brake);
-                }
-
-                clutch = clutching(sensors, clutch);
-
-                // build a CarControl variable and return it
-                action.gear = gear;
-                action.steering = steer;
-                action.accelerate = accel;
-                action.brake = brake;
-                action.clutch = clutch;
-            }
-        }
-
         if (action.gear >= 0) {
             action.gear = getGear(sensors);
         }
