@@ -20,8 +20,8 @@ public class Client {
     private static Stage stage;
     private static String trackName;
 
-    private static boolean addestramento;
-    private static boolean guidaAutonoma;
+    private static boolean training;
+    private static boolean autoDrive;
 
     /**
      * @param args is used to define all the options of the client. <port:N> is
@@ -187,11 +187,11 @@ public class Client {
                     System.exit(0);
                 }
             }
-            if (entity.equals("addestramento")) {
-                addestramento = Boolean.parseBoolean(value);
+            if (entity.equals("training")) {
+                training = Boolean.parseBoolean(value);
             }
-            if (entity.equals("guidaAutonoma")) {
-                guidaAutonoma = Boolean.parseBoolean(value);
+            if (entity.equals("autoDrive")) {
+                autoDrive = Boolean.parseBoolean(value);
             }
         }
     }
@@ -201,7 +201,7 @@ public class Client {
         try {
             controller = (Controller) Class.forName(name)
                     .getConstructor(boolean.class, boolean.class)
-                    .newInstance(addestramento, guidaAutonoma);
+                    .newInstance(training, autoDrive);
         } catch (ClassNotFoundException e) {
             System.out.println(name + " is not a class name");
             System.exit(0);

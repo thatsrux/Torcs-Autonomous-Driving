@@ -16,8 +16,8 @@ public final class SimpleDriver extends Controller {
     private File f;
     private NearestNeighbor nn;
     private String prototypes_filename;
-    private boolean addestramento;
-    private boolean guidaAutonoma;
+    private boolean training;
+    private boolean autoDrive;
 
     /* Gear Changing Constants */
     final int[] gearUp = {8000, 8500, 9000, 9500, 10000, 0};
@@ -92,12 +92,12 @@ public final class SimpleDriver extends Controller {
     private double angleSTD;
     private double speedSTD;
 
-    public SimpleDriver(boolean addestramento, boolean guidaAutonoma) {
+    public SimpleDriver(boolean training, boolean autoDrive) {
         action = new Action();
-        this.addestramento = addestramento;
-        this.guidaAutonoma = guidaAutonoma;
+        this.training = training;
+        this.autoDrive = autoDrive;
 
-        if (addestramento) {
+        if (training) {
             this.f = new File("dataset.csv");
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
                 bw.append("DistanzaLineaCentrale; SensoreSX3; SensoreSX2; SensoreSX1; SensoreCentrale; SensoreDX1; SensoreDX2; SensoreDX3; AngoloTraccia; Velocità; Classe\n");
@@ -107,7 +107,7 @@ public final class SimpleDriver extends Controller {
             SwingUtilities.invokeLater(() -> new CharReader(this));
         }
 
-        if (guidaAutonoma) {
+        if (autoDrive) {
             prototypes_filename = "dataset.csv";
             nn = new NearestNeighbor();
             nn.readPointsFromCSV(prototypes_filename);
@@ -201,12 +201,13 @@ public final class SimpleDriver extends Controller {
             // target speed and current one
             return (double) (2 / (1 + Math.exp(sensors.getSpeed() - targetSpeed)) - 1);
         } else {
-            return (double) 0.3; // when out of track returns a moderate acceleration command
+            return (double) 0.3; // when out of track returns a moderate acceleratetion command
         }
     }
 
     @Override
     public Action control(SensorModel sensors) {
+        // automatic gear change
         if (action.gear >= 0) {
             action.gear = getGear(sensors);
         }
@@ -214,14 +215,16 @@ public final class SimpleDriver extends Controller {
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
 
-        if (addestramento) {
+        // if in training mode, call the function to write on the dataset
+        if (training) {
             try {
                 writeCSV(f, sensors);
             } catch (IOException ex) {
             }
         }
 
-        if (guidaAutonoma) {
+        // if in autoDrive mode, call the function to predict the vehicle controls
+        if (autoDrive) {
             predictControl(sensors);
         }
         
@@ -320,19 +323,19 @@ public final class SimpleDriver extends Controller {
     public void keyboardCarControl() {
         switch (ch) {
             case 'w' -> {
-                acceleraManuale();
+                accelerateManual();
             }
             case 's' -> {
-                frena();
+                brake();
             }
             case 'a' -> {
-                sterzaSXManuale();
+                turnSXManual();
             }
             case 'd' -> {
-                sterzaDXManuale();
+                turnDXManual();
             }
             case 'r' -> {
-                retro();
+                reverse();
             }
             default -> {
                 setDefault();
@@ -383,6 +386,7 @@ public final class SimpleDriver extends Controller {
     }
 
     public void predictControl(SensorModel sensors) {
+        // make a new instance of DrivingData with the normalized data from the sensors
         DrivingData dd = new DrivingData(
                 minMaxNormalizer(sensors.getTrackPosition(), -2 , 2),
                 minMaxNormalizer(sensors.getTrackEdgeSensors()[3], -1, 200),
@@ -395,43 +399,45 @@ public final class SimpleDriver extends Controller {
                 minMaxNormalizer(sensors.getAngleToTrackAxis(), -java.lang.Math.PI, java.lang.Math.PI ),
                 minMaxNormalizer(sensors.getSpeed(), 0, 260)      
         );
+        // predict the class
         int predictedClass = nn.findNearestNeighbor(dd).cls;
 
         System.out.println(predictedClass);
+        // call the function corresponding to the predicted class
         autoControl(predictedClass);
     }
 
     private void autoControl(int cls) {
         switch (cls) {
             case 1 -> {
-                acceleraAuto1();
+                accelerateAuto1();
             }
             case 2 -> {
-                acceleraAuto2();
+                accelerateAuto2();
             }
             case 3 -> {
-                frena();
+                brake();
             }
             case 4 -> {
-                sterzaSXAuto1();
+                turnSXAuto1();
             }
             case 5 -> {
-                sterzaSXAuto2();
+                turnSXAuto2();
             }
             case 6 -> {
-                sterzaSXAuto3();
+                turnSXAuto3();
             }
             case 7 -> {
-                sterzaDXAuto1();
+                turnDXAuto1();
             }
             case 8 ->{
-                sterzaDXAuto2();
+                turnDXAuto2();
             }
             case 9 ->{
-                sterzaDXAuto3();
+                turnDXAuto3();
             }
             case 10 -> {
-                retro();
+                reverse();
             }
             default -> {
                 setDefault();
@@ -439,25 +445,25 @@ public final class SimpleDriver extends Controller {
         }
     }
 
-private void acceleraManuale() {
+private void accelerateManual() {
         action.steering = 0;
         action.accelerate += 0.3;
         action.brake = 0;
     }
 
-    private void acceleraAuto1() {
+    private void accelerateAuto1() {
         action.steering = 0;
         action.accelerate = 0.6;
         action.brake = 0;
     }
 
-    private void acceleraAuto2() {
+    private void accelerateAuto2() {
         action.steering = 0;
         action.accelerate = 1;
         action.brake = 0;
     }
 
-    private void frena() {
+    private void brake() {
         if (action.accelerate == 0) {
             action.brake += 0.2;
         }
@@ -466,7 +472,7 @@ private void acceleraManuale() {
         action.accelerate -= 0.4;
     }
 
-    private void sterzaSXManuale() {
+    private void turnSXManual() {
         if (action.steering < 0) {
             action.steering = 0;
         }
@@ -474,7 +480,7 @@ private void acceleraManuale() {
         //action.accelerate -= 0.2;
     }
 
-    private void sterzaSXAuto1() {
+    private void turnSXAuto1() {
         if (action.steering < 0) {
             action.steering = 0;
         }
@@ -482,7 +488,7 @@ private void acceleraManuale() {
         action.accelerate = 1.0;
     }
 
-    private void sterzaSXAuto2() {
+    private void turnSXAuto2() {
         if (action.steering < 0) {
             action.steering = 0;
         }
@@ -490,7 +496,7 @@ private void acceleraManuale() {
         action.accelerate = 0.7;
     }
 
-    private void sterzaSXAuto3() {
+    private void turnSXAuto3() {
         if (action.steering < 0) {
             action.steering = 0;
         }
@@ -498,7 +504,7 @@ private void acceleraManuale() {
         action.accelerate = 0;
     }
 
-    private void sterzaDXManuale() {
+    private void turnDXManual() {
         if (action.steering > 0) {
             action.steering = 0;
         }
@@ -506,7 +512,7 @@ private void acceleraManuale() {
         //action.accelerate -= 0.2;
     }
 
-    private void sterzaDXAuto1() {
+    private void turnDXAuto1() {
         if (action.steering > 0) {
             action.steering = 0;
         }
@@ -514,7 +520,7 @@ private void acceleraManuale() {
         action.accelerate = 1.0;
     }
 
-    private void sterzaDXAuto2() {
+    private void turnDXAuto2() {
         if (action.steering > 0) {
             action.steering = 0;
         }
@@ -522,7 +528,7 @@ private void acceleraManuale() {
         action.accelerate = 0.7;
     }
 
-    private void sterzaDXAuto3() {
+    private void turnDXAuto3() {
         if (action.steering > 0) {
             action.steering = 0;
         }
@@ -530,7 +536,7 @@ private void acceleraManuale() {
         action.accelerate = 0;
     }
 
-    private void retro() {
+    private void reverse() {
         if (action.gear >= 0) {
             action.gear = -1;
         } else {
