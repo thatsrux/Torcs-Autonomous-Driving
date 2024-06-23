@@ -16,6 +16,8 @@ public final class SimpleDriver extends Controller {
     private boolean training;
     private boolean autoDrive;
     private boolean writeData = false;
+    private double angle;
+    private double trackPos;
 
     /* Gear Changing Constants */
     final int[] gearUp = {8000, 8500, 9000, 9500, 10000, 0};
@@ -176,6 +178,8 @@ public final class SimpleDriver extends Controller {
         if (action.gear >= 0) {
             action.gear = getGear(sensors);
         }
+        angle = sensors.getAngleToTrackAxis();
+        trackPos = sensors.getTrackPosition();
 
         action.brake = filterABS(sensors, action.brake);
         action.clutch = clutching(sensors, action.clutch);
@@ -466,18 +470,21 @@ public final class SimpleDriver extends Controller {
         action.accelerate = 0.2;
     }
 
+    // Light acceleration
     private void accelerateAuto1() {
         action.steering = 0;
         action.accelerate = 0.6;
         action.brake = 0;
     }
 
+    // Max acceleration
     private void accelerateAuto2() {
         action.steering = 0;
         action.accelerate = 1;
         action.brake = 0;
     }
 
+    // Light left steering
     private void turnSXAuto1() {
         if (action.steering < 0) {
             action.steering = 0;
@@ -486,6 +493,7 @@ public final class SimpleDriver extends Controller {
         action.accelerate = 1.0;
     }
 
+    // Medium left steering
     private void turnSXAuto2() {
         if (action.steering < 0) {
             action.steering = 0;
@@ -494,6 +502,7 @@ public final class SimpleDriver extends Controller {
         action.accelerate = 0.7;
     }
 
+    // Max left steering
     private void turnSXAuto3() {
         if (action.steering < 0) {
             action.steering = 0;
@@ -502,6 +511,7 @@ public final class SimpleDriver extends Controller {
         action.accelerate = 0;
     }
 
+    // Light right steering
     private void turnDXAuto1() {
         if (action.steering > 0) {
             action.steering = 0;
@@ -510,6 +520,7 @@ public final class SimpleDriver extends Controller {
         action.accelerate = 1.0;
     }
 
+    // Medium right steering
     private void turnDXAuto2() {
         if (action.steering > 0) {
             action.steering = 0;
@@ -518,6 +529,7 @@ public final class SimpleDriver extends Controller {
         action.accelerate = 0.7;
     }
 
+    // Max right steering
     private void turnDXAuto3() {
         if (action.steering > 0) {
             action.steering = 0;
@@ -527,9 +539,11 @@ public final class SimpleDriver extends Controller {
     }
 
     private void reverseAuto() {
+        // Select reverse gear
         if (action.gear >= 0) {
             action.gear = -1;
         }
+        // Turn the steering wheel according to the position of the car
         action.steering = (float) (-angle / steerLock);
         if(angle * trackPos > 0){
             action.gear = 1;
