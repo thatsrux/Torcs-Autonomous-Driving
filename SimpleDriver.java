@@ -15,7 +15,7 @@ public final class SimpleDriver extends Controller {
     private String prototypes_filename;
     private boolean training;
     private boolean autoDrive;
-    private boolean readData = false;
+    private boolean writeData = false;
 
     /* Gear Changing Constants */
     final int[] gearUp = {8000, 8500, 9000, 9500, 10000, 0};
@@ -183,7 +183,7 @@ public final class SimpleDriver extends Controller {
         // if in training mode, call the function to write on the dataset
         if (training) {
             try {
-                if(readData)
+                if(writeData)
                     writeCSV(f, sensors);
             } catch (IOException ex) {
             }
@@ -287,7 +287,6 @@ public final class SimpleDriver extends Controller {
     }
 
     public void keyboardCarControl() {
-
         switch (ch) {
             case 'w' -> {
                 accelerateManual();
@@ -305,7 +304,7 @@ public final class SimpleDriver extends Controller {
                 reverse();
             }
             case 'z' -> {
-                readData = !readData;
+                writeData = !writeData;
             }
             default -> {
                 setDefault();
@@ -406,7 +405,7 @@ public final class SimpleDriver extends Controller {
                 turnDXAuto3();
             }
             case 10 -> {
-                reverse();
+                reverseAuto();
             }
             default -> {
                 setDefault();
@@ -455,12 +454,16 @@ public final class SimpleDriver extends Controller {
         } else {
             action.gear = 1;
         }
-        if (action.steering > 0) {
-            action.steering -= 0.1;
-        } else if (action.steering < 0) {
-            action.steering += 0.1;
+
+        action.steering = (float) (- angle / steerLock);
+
+        if(angle * trackPos > 0){
+            action.gear = 1;
+            action.steering = -action.steering;
         }
-        action.accelerate = 0.4;
+
+        action.brake = 0;
+        action.accelerate = 0.2;
     }
 
     private void accelerateAuto1() {
@@ -521,6 +524,19 @@ public final class SimpleDriver extends Controller {
         }
         action.steering = -0.3;
         action.accelerate = 0;
+    }
+
+    private void reverseAuto() {
+        if (action.gear >= 0) {
+            action.gear = -1;
+        }
+        action.steering = (float) (-angle / steerLock);
+        if(angle * trackPos > 0){
+            action.gear = 1;
+            action.steering = -action.steering;
+        }
+        action.brake = 0;
+        action.accelerate = 0.2;
     }
 
     private static double minMaxNormalizer(double sensorValue, double min, double max) {
